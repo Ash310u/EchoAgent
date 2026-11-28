@@ -400,3 +400,40 @@ export function evaluateClip(
     rejections.push(`does not match line ${clip.expectedLineId} — re-record that line`);
   }
 
+  const snrPart = clamp01((m.snrDb - QUALITY.minSnrDb) / 20);
+  const confidencePart = clamp01((clip.avgLogprob - QUALITY.minAvgLogprob) / 1.0);
+  const score =
+    0.4 * snrPart +
+    0.25 * confidencePart +
+    0.2 * match.precision +
+    0.15 * durationFit(clip.durationSec) -
+    (warnings.length > 0 ? 0.05 : 0);
+
+  return {
+    usable: rejections.length === 0,
+    rejections,
+    warnings,
+    score: Math.round(clamp01(score) * 1000) / 1000,
+  };
+}
+
+export function evaluateClips(clips: AnalyzedClip[], lines: ScriptLine[]): EvaluatedClip[] {
+  const matches = matchClips(clips, lines);
+  // A line-by-line take is judged as a whole: the speaker may pause mid-line.
+  const takeRecall = new Map<string, number>();
+  for (const [index, clip] of clips.entries()) {
+    if (!clip.expectedLineId) continue;
+    const words = matches[index].lineWords[clip.expectedLineId] ?? 0;
+    takeRecall.set(clip.sourceFile, (takeRecall.get(clip.sourceFile) ?? 0) + words);
+  }
+  const lineLength = new Map(lines.map(line => [line.id, normalizeWords(line.text).length]));
+  return clips.map((clip, index) => {
+    const match = matches[index];
+    const expectedRead =
+      !clip.expectedLineId ||
+      (takeRecall.get(clip.sourceFile) ?? 0) / Math.max(1, lineLength.get(clip.expectedLineId) ?? 1) >=
+        QUALITY.lineCoverageRecall;
+    return { ...clip, match, verdict: evaluateClip(clip, match, expectedRead) };
+  });
+}
+
