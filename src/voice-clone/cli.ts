@@ -237,3 +237,73 @@ function use(name: string): void {
   if (process.env.SHOWCASE_VOICE) say(`Note: SHOWCASE_VOICE=${process.env.SHOWCASE_VOICE} is set and takes precedence.`);
 }
 
+function list(): void {
+  const profiles = listProfiles();
+  if (profiles.length === 0) {
+    say("No voice profiles yet. Create one with:  npm run voice:clone -- init <name>");
+    return;
+  }
+  for (const profile of profiles) {
+    const m = profile.manifest;
+    const detail = m
+      ? `built ${m.updatedAt.slice(0, 10)}, ${(m.readiness.usableSec / 60).toFixed(1)} min, similarity ${m.selftest.similarity.toFixed(3)} (${m.selftest.grade})`
+      : `not built, ${profile.recordings} recording(s)`;
+    say(`${profile.active ? "▶" : " "} ${profile.name.padEnd(20)} ${detail}`);
+  }
+  if (!readActiveProfileName()) say("\nNo default voice (choose one with: use <name>)");
+}
+
+async function main(): Promise<void> {
+  loadEnvFile();
+  const [command = "help", name, ...rest] = process.argv.slice(2);
+  const flags = new Set(rest.filter(arg => arg.startsWith("--")));
+  const words = rest.filter(arg => !arg.startsWith("--"));
+  switch (command) {
+    case "help":
+    case "--help":
+    case "-h":
+      say(HELP);
+      return;
+    case "guide":
+      guide();
+      return;
+    case "check":
+      if (!check()) process.exitCode = 1;
+      return;
+    case "init":
+      init(name);
+      return;
+    case "studio":
+    case "record": {
+      if (name) validateProfileName(name);
+      const url = await startStudio();
+      const target = name ? `${url}?profile=${encodeURIComponent(name)}` : url;
+      say(`Voice Studio is running at ${target}  (Ctrl+C to stop)`);
+      say("Record, build, try and choose your voice there.");
+      if (!flags.has("--no-open") && !(name ?? "").startsWith("--")) openBrowser(target);
+      return;
+    }
+    case "status":
+    case "doctor":
+      await status(name);
+      return;
+    case "build":
+      await build(name);
+      return;
+    case "test":
+      await test(name, words.join(" ") || "Hey, this is my cloned voice. This repository has more than forty thousand stars on GitHub.", flags.has("--play"));
+      return;
+    case "use":
+      if (!name) throw new Error("Usage:  npm run voice:clone -- use <name|none>");
+      use(name);
+      return;
+    case "list":
+      list();
+      return;
+    default:
+      say(`Unknown command "${command}".\n`);
+      say(HELP);
+      process.exitCode = 2;
+  }
+}
+
