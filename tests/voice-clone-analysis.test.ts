@@ -34,3 +34,44 @@ L004 | Wow.
 L201 | Today's repository is a command line tool that turns any website into clean, structured data.
 `);
 
+const CLEAN: AudioMetrics = {
+  durationSec: 4,
+  peakDb: -3,
+  rmsDb: -20,
+  noiseFloorDb: -65,
+  speechLevelDb: -18,
+  snrDb: 47,
+  clippingRatio: 0,
+};
+
+let counter = 0;
+function clip(text: string, overrides: Partial<AnalyzedClip> = {}): AnalyzedClip {
+  counter += 1;
+  const durationSec = overrides.durationSec ?? 4;
+  return {
+    id: `c${String(counter).padStart(3, "0")}`,
+    sourceFile: "take.wav",
+    clipFile: `/tmp/c${counter}.wav`,
+    startSec: counter * 10,
+    endSec: counter * 10 + durationSec,
+    durationSec,
+    text,
+    avgLogprob: -0.05,
+    noSpeechProb: 0.05,
+    metrics: { ...CLEAN, durationSec },
+    expectedLineId: null,
+    ...overrides,
+  };
+}
+
+
+describe("clip quality gates", () => {
+  const match = { lineIds: ["L001"], lineWords: { L001: 8 }, precision: 1 };
+
+  test("a clean clip is usable with a high score", () => {
+    const verdict = evaluateClip(clip("x"), match);
+    assert.equal(verdict.usable, true);
+    assert.deepEqual(verdict.rejections, []);
+    assert.ok(verdict.score > 0.9);
+  });
+
