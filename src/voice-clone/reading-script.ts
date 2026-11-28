@@ -37,3 +37,38 @@ function partForId(id: string): ScriptPart {
   return Number(id.slice(1)) >= 200 ? "narration" : "core";
 }
 
+/** Parse the markdown reading script. Duplicate ids are a hard error. */
+export function parseReadingScript(markdown: string): ScriptLine[] {
+  const lines: ScriptLine[] = [];
+  const seen = new Set<string>();
+  let section = "";
+  for (const raw of markdown.split(/\r?\n/)) {
+    const heading = /^#{2,3}\s+(.+?)\s*$/.exec(raw);
+    if (heading) {
+      section = heading[1];
+      continue;
+    }
+    const match = LINE_PATTERN.exec(raw.trim());
+    if (!match) continue;
+    const [, id, text] = match;
+    if (seen.has(id)) throw new Error(`Reading script has a duplicate line id: ${id}`);
+    seen.add(id);
+    lines.push({ id, text, part: partForId(id), section, words: countWords(text) });
+  }
+  if (!seen.has(CONSENT_LINE_ID)) {
+    throw new Error(`Reading script is missing the consent line ${CONSENT_LINE_ID}.`);
+  }
+  return lines;
+}
+
+export function loadReadingScript(file = defaultReadingScriptPath()): ScriptLine[] {
+  return parseReadingScript(fs.readFileSync(file, "utf8"));
+}
+
+export type ScriptSummary = {
+  part: ScriptPart;
+  lines: number;
+  words: number;
+  minutes: number;
+};
+
