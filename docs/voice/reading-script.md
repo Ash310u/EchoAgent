@@ -37,3 +37,40 @@ few rejected takes), and **3½ minutes or more** (core plus extras) is excellent
 - Say tech words the way you would on camera. The profile learns *your*
   pronunciation.
 
+---
+
+## Consent
+
+L000 | My name is [say your name], and I am recording my own voice to create a voice profile.
+
+---
+
+## Core
+
+### Every sound
+
+L001 | The quick brown fox jumps over the lazy dog, then naps beside the warm kitchen fire.
+L002 | She measured the beige garage twice, but the usual vision of the plan still felt strange.
+L003 | Thank you for watching, though I think the weather outside is rather thrilling today.
+L004 | Choose a cheerful judge who enjoys orange juice and cheap cherry jam each morning.
+L005 | Our loyal neighbor found a hidden coin while riding a bike around the quiet town.
+L006 | Very wise wolves wander through the valley while the wind whistles over the river.
+L007 | Fresh fish were shipped to the shore, so she shared a lush dish with everyone.
+
+### Developer words and numbers
+
+L008 | This open source project has forty two thousand stars on GitHub, and it's written in TypeScript.
+L009 | You install it with one npm command, add your API key, and run it on Linux, macOS, or Windows.
+L010 | Version three point two is twice as fast, and the whole download is only twelve megabytes.
+L011 | It runs a local AI model on your GPU, stores everything in SQLite, and exports clean JSON.
+L012 | The command line tool ships with a Python SDK, Docker support, and a simple REST API.
+L013 | It launched in twenty twenty four, and more than two hundred and fifty developers have contributed.
+
+### Excited
+
+L014 | Stop scrolling, because this might be the most useful tool I've found all month!
+L015 | Honestly, I expected it to break, and it worked perfectly the very first time.
+L016 | Wait, it does all of that for free? No sign up, no credit card, and no catch.
+L017 | This is huge. It replaces an expensive service that most teams pay for every single month.
+L018 | And here's the part that surprised me the most, because it's genuinely clever.
+
