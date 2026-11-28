@@ -173,3 +173,43 @@ export class CloneVoiceEngine {
     return this.ready;
   }
 
+  async synthesize(
+    text: string,
+    outputWav: string,
+    seed?: number,
+    /** Delivery overrides for this request only; no model reload. */
+    settings?: Partial<VoiceSettings>
+  ): Promise<SynthesisResult> {
+    await this.start();
+    const child = this.child;
+    if (!child) throw new VoiceEngineError("Voice engine is not running.");
+    const id = this.nextId++;
+    fs.mkdirSync(path.dirname(outputWav), { recursive: true });
+    this.busy();
+    return new Promise<SynthesisResult>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new VoiceEngineError(`Voice engine timed out on one sentence.${this.tail()}`));
+      }, REQUEST_TIMEOUT_MS);
+      this.pending.set(id, {
+        resolve: value => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: error => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      child.stdin.write(
+        `${JSON.stringify({
+          id,
+          text,
+          output: outputWav,
+          ...(seed === undefined ? {} : { seed }),
+          ...(settings ? { settings } : {}),
+        })}\n`
+      );
+    });
+  }
+
