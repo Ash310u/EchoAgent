@@ -34,3 +34,42 @@ function splitLong(sentence: string, max: number): string[] {
   return out;
 }
 
+/** Split text into speakable pieces, keeping sentences whole where possible. */
+export function splitForSpeech(text: string, max = PIECE_CHARS): string[] {
+  const sentences = text
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(/(?<=[.!?])\s+(?=\S)/)
+    .flatMap(sentence => splitLong(sentence.trim(), max))
+    .filter(Boolean);
+  const pieces: string[] = [];
+  for (const sentence of sentences) {
+    const last = pieces[pieces.length - 1];
+    if (last && last.length + 1 + sentence.length <= max) pieces[pieces.length - 1] = `${last} ${sentence}`;
+    else pieces.push(sentence);
+  }
+  return pieces;
+}
+
+export type SpeakResult = { file: string; durationSec: number; generateSec: number; pieces: number };
+
+export async function speakText(
+  name: string,
+  text: string,
+  overrides: Partial<VoiceSettings> = {},
+  root = process.cwd()
+): Promise<SpeakResult> {
+  const trimmed = text.trim();
+  if (!trimmed) throw new Error("Type something to say first.");
+  if (trimmed.length > MAX_SPEAK_CHARS) {
+    throw new Error(`That is ${trimmed.length} characters; the limit is ${MAX_SPEAK_CHARS} per request.`);
+  }
+  const voice = resolveActiveVoice(root, { ...process.env, SHOWCASE_VOICE: name });
+  if (voice.engine !== "clone") throw new Error(`"${name}" is not a voice profile.`);
+
+  const paths = profilePaths(name, root);
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const workDir = path.join(paths.tests, `.parts-${stamp}`);
+  const output = path.join(paths.tests, `studio-${stamp}.wav`);
+  fs.mkdirSync(workDir, { recursive: true });
+
