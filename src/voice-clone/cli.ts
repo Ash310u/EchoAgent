@@ -196,3 +196,44 @@ async function build(name: string): Promise<void> {
   }
 }
 
+async function test(name: string, text: string, play: boolean): Promise<void> {
+  validateProfileName(name);
+  const manifest = readManifest(name);
+  const paths = profilePaths(name);
+  if (!manifest || !fs.existsSync(paths.conds)) {
+    throw new Error(`Profile "${name}" is not built yet:  npm run voice:clone -- build ${name}`);
+  }
+  const voice = resolveActiveVoice(process.cwd(), { ...process.env, SHOWCASE_VOICE: name });
+  if (voice.engine !== "clone") throw new Error("unreachable");
+  const output = path.join(paths.tests, `test-${new Date().toISOString().replace(/[:.]/g, "-")}.wav`);
+  say("Loading the voice engine…");
+  const engine = cloneEngineFor(name, voice.conds, voice.settings);
+  const { device } = await engine.start();
+  const result = await engine.synthesize(text, output);
+  say(`Spoke ${result.durationSec.toFixed(1)}s of audio in ${result.generateSec.toFixed(1)}s on ${device}.`);
+  say(`→ ${rel(output)}`);
+  await closeCloneEngines();
+  if (play) {
+    const player = spawnSync("ffplay", ["-autoexit", "-nodisp", "-loglevel", "quiet", output], { stdio: "inherit" });
+    if (player.error) say("(ffplay not found; open the file in any audio player)");
+  }
+}
+
+function use(name: string): void {
+  if (["none", "kokoro"].includes(name.toLowerCase())) {
+    setActiveProfile(null);
+    say("Default voice cleared.");
+    return;
+  }
+  validateProfileName(name);
+  const manifest = readManifest(name);
+  if (!manifest || !fs.existsSync(profilePaths(name).conds)) {
+    throw new Error(`Profile "${name}" is not built yet:  npm run voice:clone -- build ${name}`);
+  }
+  setActiveProfile(name);
+  say(`Default voice: "${name}" (similarity ${manifest.selftest.similarity.toFixed(3)}, ${manifest.selftest.grade}).`);
+  say("Apps that read voices/active.json (such as GitHub Showcase) now use this voice.");
+  say("Override per run with SHOWCASE_VOICE=<name> (or SHOWCASE_VOICE=kokoro for none).");
+  if (process.env.SHOWCASE_VOICE) say(`Note: SHOWCASE_VOICE=${process.env.SHOWCASE_VOICE} is set and takes precedence.`);
+}
+
