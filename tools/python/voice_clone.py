@@ -442,3 +442,66 @@ def cmd_profile(args):
         result = run_profile(config, "cpu")
     emit(result)
 
+
+# --------------------------------------------------------------------------
+# serve
+# --------------------------------------------------------------------------
+
+
+def cmd_serve(args):
+    with open(args.config, encoding="utf-8") as handle:
+        config = json.load(handle)
+    device = resolve_device(args.device)
+    torch = model = None
+    failure = None
+    for attempt_device in [device] if device == "cpu" else [device, "cpu"]:
+        retry = False
+        try:
+            torch, model = load_engine(attempt_device)
+            load_profile(torch, model, config["conds"], attempt_device, config["settings"]["exaggeration"])
+            device, failure = attempt_device, None
+            break
+        except Exception as error:  # noqa: BLE001
+            failure = f"{type(error).__name__}: {error}"
+            retry = is_oom(error) and attempt_device != "cpu"
+        model = None
+        if not retry:
+            break
+        log(GPU_FULL_HINT)
+        free_gpu()
+    if failure:
+        emit({"ready": False, "error": failure})
+        return
+    emit({"ready": True, "device": device, "sampleRate": model.sr})
+    base = config["settings"]
+    exaggeration = base["exaggeration"]
+    for raw in sys.stdin:
+        raw = raw.strip()
+        if not raw:
+            continue
+        request = {}
+        try:
+            request = json.loads(raw)
+            if request.get("shutdown"):
+                break
+            # Per-request delivery overrides (the Studio's sliders) apply
+            # without reloading the model.
+            settings = {**base, **{k: v for k, v in (request.get("settings") or {}).items() if k in base}}
+            if settings["exaggeration"] != exaggeration:
+                ready_conds(torch, model, settings["exaggeration"])
+                exaggeration = settings["exaggeration"]
+            started = time.time()
+            result = synthesize(
+                torch, model, request["text"], request["output"], settings,
+                int(request.get("seed", settings["seed"])),
+            )
+            emit({
+                "id": request["id"],
+                "ok": True,
+                "durationSec": result["durationSec"],
+                "attempts": result["attempts"],
+                "generateSec": round(time.time() - started, 2),
+            })
+        except Exception as error:  # noqa: BLE001
+            emit({"id": request.get("id"), "ok": False, "error": f"{type(error).__name__}: {error}"})
+
