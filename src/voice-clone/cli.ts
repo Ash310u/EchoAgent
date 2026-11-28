@@ -80,3 +80,42 @@ How to record:
     into voices/<name>/raw/. One long take is fine; the build splits it.`);
 }
 
+function check(): boolean {
+  let ok = true;
+  const line = (good: boolean, label: string, detail: string) => {
+    if (!good) ok = false;
+    say(`  ${good ? "✔" : "✘"} ${label.padEnd(16)} ${detail}`);
+  };
+  say("Voice cloning environment:");
+  const ffmpeg = spawnSync("ffmpeg", ["-version"], { encoding: "utf8" });
+  line(ffmpeg.status === 0, "ffmpeg", ffmpeg.status === 0 ? ffmpeg.stdout.split("\n")[0] : "not found on PATH");
+  let python: string | null = null;
+  try {
+    python = resolveVoicePython().command;
+    line(true, "engine env", python);
+  } catch (error) {
+    line(false, "engine env", (error as Error).message.split("\n")[0] + " → run: npm run voice:setup");
+  }
+  if (python) {
+    const probe = spawnSync(
+      python,
+      ["-c", "import torch,json;print(json.dumps({'torch':torch.__version__,'cuda':torch.cuda.is_available(),'gpu':torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,'vram':round(torch.cuda.get_device_properties(0).total_memory/2**30,1) if torch.cuda.is_available() else None}))"],
+      { encoding: "utf8", timeout: 120_000 }
+    );
+    try {
+      const info = JSON.parse(probe.stdout.trim().split("\n").pop() ?? "{}");
+      line(true, "torch", info.torch);
+      if (info.cuda) {
+        line(info.vram >= 4, "GPU", `${info.gpu} (${info.vram} GB)${info.vram < 4 ? ": under 4 GB, set VOICE_DEVICE=cpu" : ""}`);
+      } else {
+        say("  ◐ GPU              none: the engine runs on the CPU (works, about 5–10× slower)");
+      }
+    } catch {
+      line(false, "torch", (probe.stderr || "import failed").trim().split("\n").pop() ?? "");
+    }
+  }
+  const active = readActiveProfileName();
+  say(`  • default voice    ${process.env.SHOWCASE_VOICE ? `SHOWCASE_VOICE=${process.env.SHOWCASE_VOICE}` : active ? `profile "${active}"` : "none"}`);
+  return ok;
+}
+
