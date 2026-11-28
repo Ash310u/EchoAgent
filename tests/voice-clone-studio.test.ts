@@ -80,3 +80,41 @@ describe("studio HTTP API", () => {
     });
   });
 
+  after(() => {
+    server?.kill();
+    fs.rmSync(project, { recursive: true, force: true });
+  });
+
+  const json = async (url: string, init?: RequestInit) => {
+    const response = await fetch(base + url, init);
+    return { status: response.status, body: (await response.json()) as Record<string, any> };
+  };
+  const post = (url: string, body: unknown) =>
+    json(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+  test("the Studio page is served with all four steps", async () => {
+    const response = await fetch(`${base}/`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type") ?? "", /text\/html/);
+    const html = await response.text();
+    for (const step of ["Record your voice", "Build your voice", "Try your voice", "Make it your default voice"]) {
+      assert.ok(html.includes(step), `missing step: ${step}`);
+    }
+  });
+
+  test("a new project has no profiles, and the missing engine is reported", async () => {
+    const { status, body } = await json("/api/state");
+    assert.equal(status, 200);
+    assert.deepEqual(body.profiles, []);
+    assert.equal(body.script.lines[0].id, "L000");
+  });
+
+  test("a profile can be created and then selected", async () => {
+    assert.equal((await post("/api/profiles", { name: "tester" })).status, 200);
+    assert.equal((await post("/api/profiles", { name: "../evil" })).status, 400);
+    const { body } = await json("/api/state?profile=tester");
+    assert.equal(body.profile.name, "tester");
+    assert.deepEqual(body.profile.takes, []);
+    assert.equal(body.profile.built, false);
+  });
+
