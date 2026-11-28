@@ -145,3 +145,38 @@ after a line (`L042.wav`, `l042-take2.m4a`) are checked against that line only.
 - Pause about a second between lines. If you stumble, just read the line again.
 - Record everything with the same mic in the same room.
 
+## 4. Building the profile
+
+```bash
+npm run voice:clone -- status ashu   # check the recordings only (no profile)
+npm run voice:clone -- build ashu    # check, then build
+```
+
+What the build does:
+
+1. **Converts** every recording to 24 kHz mono.
+2. **Transcribes** it with word timestamps and cuts it into line-sized clips at
+   your pauses.
+3. **Matches** the clips to the script by aligning each recording's whole word
+   stream against the script. A line split by a comma pause still counts, and
+   digits the recogniser writes ("2.0", "10,000", "2023") are compared as the
+   spoken words in the script.
+4. **Checks the quality** of every clip and rejects it with a reason when it is
+   too noisy (SNR < 15 dB), clipped, too quiet, mumbled, too long, or (for a
+   line-by-line take) the wrong line. Mild noise is a warning, not a rejection.
+5. **Stops with advice** if you are below the minimum. For example: *"Only 0.6
+   min of clean speech. Record at least 1 more minute…"* or *"Core lines not
+   yet captured cleanly (record these next): L011–L024"*.
+6. **Builds the voice:**
+   - the best 10 seconds (top clips from the same recording, loudness-matched)
+     become the reference for timbre and delivery;
+   - the speaker identity is averaged over up to 40 of your best clips, so one
+     odd take can't skew it;
+   - the result is cached as `conds.pt`.
+7. **Self-tests** by speaking three sentences that are *not* in the script and
+   scoring how much each sounds like your recordings.
+
+`voices/ashu/profile/report.html` shows everything: the readiness badge, coverage
+bars, what to do next, the self-test with audio players, the reference voice,
+and every clip with its verdict.
+
