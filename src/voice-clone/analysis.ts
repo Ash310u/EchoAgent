@@ -310,3 +310,39 @@ export function matchClips(
       // line are alignment noise, not a reading of that line.
       for (const [lineId, count] of Object.entries(match.lineWords)) {
         const length = lineLength.get(lineId) ?? 0;
+        if (count < Math.min(length, Math.max(3, Math.ceil(length * 0.3)))) {
+          matchedPerClip.set(index, (matchedPerClip.get(index) ?? 0) - count);
+          delete match.lineWords[lineId];
+        }
+      }
+      match.lineIds = Object.keys(match.lineWords).sort();
+      match.precision = (matchedPerClip.get(index) ?? 0) / Math.max(1, heardPerClip.get(index) ?? 0);
+    }
+  }
+  return matches;
+}
+
+/**
+ * Share of each line's words heard across the given clips, 0..1. The
+ * consent line's bracketed name placeholder is not part of its words, so the
+ * speaker's own name never stops it from matching.
+ */
+export function lineRecall(clips: { match: ClipMatch }[], lines: ScriptLine[]): Map<string, number> {
+  const heard = new Map<string, number>();
+  for (const clip of clips) {
+    for (const [lineId, count] of Object.entries(clip.match.lineWords)) {
+      heard.set(lineId, (heard.get(lineId) ?? 0) + count);
+    }
+  }
+  const recall = new Map<string, number>();
+  for (const line of lines) {
+    const total = normalizeWords(line.text).length;
+    recall.set(line.id, total === 0 ? 0 : Math.min(1, (heard.get(line.id) ?? 0) / total));
+  }
+  return recall;
+}
+
+/* ------------------------------------------------------------------ */
+/* Clip quality                                                        */
+/* ------------------------------------------------------------------ */
+
