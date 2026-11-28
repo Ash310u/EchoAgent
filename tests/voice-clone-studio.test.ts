@@ -153,3 +153,18 @@ describe("studio HTTP API", () => {
     assert.deepEqual(body.profile.uploads.map((upload: { name: string }) => upload.name), ["my_take.wav"]);
   });
 
+  test("profile files are served, but nothing outside the profile folder", async () => {
+    assert.equal((await fetch(`${base}/files/tester/raw/my_take.wav`)).status, 200);
+    assert.equal((await fetch(`${base}/files/tester/%2e%2e%2f%2e%2e%2fdocs%2fvoice%2freading-script.md`)).status, 404);
+  });
+
+  test("an unbuilt profile cannot be made the default voice or speak", async () => {
+    const use = await post("/api/use", { profile: "tester" });
+    assert.equal(use.status, 400);
+    assert.match(use.body.error, /Build "tester" before using it/);
+    const speak = await post("/api/speak", { profile: "tester", text: "Hello." });
+    assert.equal(speak.status, 400);
+    assert.match(speak.body.error, /not built/);
+    assert.equal(fs.existsSync(path.join(project, "voices", "active.json")), false);
+  });
+});
