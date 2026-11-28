@@ -109,3 +109,39 @@ lines and without rejected takes. The **readiness indicator** grades it:
 | ● recommended | 2 min (the whole core) | the target |
 | ★ excellent | 3.5 min (core + extras) | steadiest result, with spares |
 
+**Consent.** `L000` says, in your own voice, that you are recording your own
+voice for this purpose. The build will not run without it. Only clone a voice
+you have the right to use. Generated audio carries Chatterbox's inaudible
+Perth watermark, which marks it as AI-generated.
+
+## 3. Recording
+
+**Option A, record in Voice Studio (recommended):** step 1 of
+`npm run voice:studio` shows one line at a time, with a live microphone meter,
+clipping and "too quiet" warnings, playback, retakes, and a progress bar
+marked with the minimum and recommended amounts. Keys: <kbd>Space</kbd>
+record/stop (it auto-advances and starts the next line),
+<kbd>←</kbd>/<kbd>→</kbd> move, <kbd>P</kbd> play, <kbd>Esc</kbd> stop without
+advancing. Each take is saved as `voices/ashu/raw/L042.webm`, and recording a
+line again replaces its take. You can stop and resume at any time.
+
+The Studio turns off the browser's echo cancellation, noise suppression and
+auto-gain. Those filters change how a voice sounds, and the clone would learn
+the filter instead of you.
+
+**Option B, your own app:** record with anything (phone, Audacity, OBS…) and
+drop the file into the Studio's **Upload a recording** tab, or copy it into
+`voices/ashu/raw/`. Any of wav, mp3, m4a, aac, flac, ogg,
+opus, webm, mp4, mov or mkv works. One long take of the whole script is fine:
+the build splits it at your pauses and finds each line itself. Files named
+after a line (`L042.wav`, `l042-take2.m4a`) are checked against that line only.
+
+**Tips that matter most:**
+
+- A quiet room: fans, AC and music off. Soft furnishings reduce echo.
+- Keep the mic 15–20 cm from your mouth and at the same distance throughout.
+- Speak the way you want your clone to sound. The clone copies delivery as
+  well as timbre.
+- Pause about a second between lines. If you stumble, just read the line again.
+- Record everything with the same mic in the same room.
+
