@@ -53,3 +53,52 @@ function numberWords(raw: string): string {
     : `${numberWords(String(thousands))} thousand ${numberWords(String(rest))}`;
 }
 
+function speakVersion(match: string, prefix: string, major: string, minor?: string, patch?: string, suffix?: string): string {
+  const parts = [major, minor, patch].filter((part): part is string => Boolean(part));
+  const spoken = parts.map(numberWords).join(" point ");
+  const isThreePart = Boolean(patch);
+  const hasVersionPrefix = prefix.toLowerCase() === "v";
+  const lead = isThreePart || hasVersionPrefix ? "version " : "";
+  const tail = suffix ? ` ${suffix.replace(/[._-]+/g, " ")}` : "";
+  return `${lead}${spoken}${tail}`;
+}
+
+function speakDates(text: string): string {
+  return text
+    .replace(
+      /\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/g,
+      (_match, year: string, month: string, day: string) => {
+        const monthName = MONTHS[Number(month) - 1];
+        if (!monthName) return `${year}`;
+        return `${monthName} ${Number(day)}, ${year}`;
+      }
+    )
+    .replace(
+      /\b(\d{1,2})[-/](\d{1,2})[-/](\d{4})\b/g,
+      (_match, month: string, day: string, year: string) => {
+        const monthName = MONTHS[Number(month) - 1];
+        if (!monthName) return `${year}`;
+        return `${monthName} ${Number(day)}, ${year}`;
+      }
+    );
+}
+
+function speakNumbers(text: string): string {
+  return text
+    .replace(
+      /(?:(--version|-v\b|version\s+v?|v\.)\s*)?(?:(\b|\B)(v)?(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?(?:[-+]([0-9A-Za-z][0-9A-Za-z.-]*))?\b)/gi,
+      (match, leadWord: string | undefined, boundary: string, prefix: string | undefined, major: string, minor: string, patch?: string, suffix?: string) => {
+        const hasLead = Boolean(leadWord && leadWord.trim());
+        const parts = [major, minor, patch].filter((part): part is string => Boolean(part));
+        const spoken = parts.map(numberWords).join(" point ");
+        const isThreePart = Boolean(patch);
+        const hasV = Boolean(prefix && prefix.toLowerCase() === "v");
+        const lead = hasLead || isThreePart || hasV ? "version " : "";
+        const tail = suffix ? ` ${suffix.replace(/[._-]+/g, " ")}` : "";
+        return `${lead}${spoken}${tail}`;
+      }
+    )
+    .replace(/\b(\d{1,4})\s*%/g, (_match, value: string) => `${numberWords(value)} percent`)
+    .replace(/\b(\d{1,4})\b/g, (match, value: string) => numberWords(value));
+}
+
