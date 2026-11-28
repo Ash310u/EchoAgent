@@ -113,3 +113,41 @@
         <div>Consent <b id="rec-consent">✘</b></div>
       </div>
 
+      <div class="tabs">
+        <button id="tab-rec" class="on">Record here, line by line</button>
+        <button id="tab-up">Upload a recording instead</button>
+      </div>
+
+      <div id="pane-rec">
+        <div class="linebox">
+          <div class="row spread">
+            <div><b id="line-id" style="color:var(--accent);font-family:ui-monospace,monospace"></b> · <span id="line-section" class="dim"></span></div>
+            <span id="line-status" class="chip"></span>
+          </div>
+          <div id="line-text"></div>
+          <div class="row" style="margin-top:10px">
+            <button id="prev" title="Previous line (←)">←</button>
+            <button id="record" class="rec big" title="Record / stop (Space)">⏺ Record</button>
+            <button id="play" title="Play this take (P)">▶ Play</button>
+            <button id="next" title="Next line (→)">→</button>
+            <div class="meter"><span id="meter"></span></div>
+          </div>
+          <div id="warning" class="warning"></div>
+          <div class="row dim" style="font-size:13px">
+            <label><input type="checkbox" id="auto" checked> After Stop, go to the next line and keep recording</label>
+            <span>· <kbd>Space</kbd> record/stop · <kbd>←</kbd><kbd>→</kbd> move · <kbd>P</kbd> play · <kbd>Esc</kbd> stop here</span>
+          </div>
+        </div>
+        <details style="margin-top:10px">
+          <summary class="dim">Tips for a great recording</summary>
+          <ul class="advice dim">
+            <li>Quiet room: fans, AC and music off.</li>
+            <li>Mic 15–20 cm from your mouth; keep the meter green and never red.</li>
+            <li>Speak the way you want your clone to sound: let excited lines be excited and calm lines calm.</li>
+            <li>Stumbled? Press ← and record the line again; the new take replaces the old.</li>
+            <li>You only need the consent line and the core (about 3 minutes). Extras are optional.</li>
+          </ul>
+        </details>
+        <div class="grid" id="grid"></div>
+      </div>
+
