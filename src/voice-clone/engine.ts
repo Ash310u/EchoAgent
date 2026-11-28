@@ -112,3 +112,64 @@ export class CloneVoiceEngine {
         child.kill();
       }, READY_TIMEOUT_MS);
 
+      child.stdout.on(
+        "data",
+        lineSplitter(line => {
+          const message = parseProtocolLine(line);
+          if (!message) return;
+          if ("ready" in message) {
+            clearTimeout(timer);
+            if (message.ready === true) {
+              this.device = String(message.device ?? "unknown");
+              this.idle();
+              resolve({ device: this.device });
+            } else {
+              reject(new VoiceEngineError(`Voice engine failed to load: ${String(message.error)}${this.tail()}`));
+            }
+            return;
+          }
+          const id = Number(message.id);
+          const waiter = this.pending.get(id);
+          if (!waiter) return;
+          this.pending.delete(id);
+          if (message.ok === true) {
+            waiter.resolve({
+              durationSec: Number(message.durationSec ?? 0),
+              attempts: Number(message.attempts ?? 1),
+              generateSec: Number(message.generateSec ?? 0),
+            });
+          } else {
+            waiter.reject(new VoiceEngineError(String(message.error ?? "synthesis failed")));
+          }
+          if (this.pending.size === 0) this.idle();
+        })
+      );
+      child.stderr.on(
+        "data",
+        lineSplitter(line => {
+          if (!line.trim()) return;
+          this.stderrTail.push(line);
+          if (this.stderrTail.length > 30) this.stderrTail.shift();
+        })
+      );
+      child.on("error", error => {
+        clearTimeout(timer);
+        reject(new VoiceEngineError(`Could not start the voice engine: ${error.message}`));
+      });
+      child.on("exit", code => {
+        clearTimeout(timer);
+        process.removeListener("exit", killOnExit);
+        const error = new VoiceEngineError(`Voice engine exited (code ${code}).${this.tail()}`);
+        reject(error);
+        for (const waiter of this.pending.values()) waiter.reject(error);
+        this.pending.clear();
+        this.child = null;
+        this.ready = null;
+        if (this.configFile) fs.rmSync(path.dirname(this.configFile), { recursive: true, force: true });
+      });
+    });
+    // Keep the process alive while the model loads.
+    this.busy();
+    return this.ready;
+  }
+
