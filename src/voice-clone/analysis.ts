@@ -79,3 +79,46 @@ export const QUALITY = {
   lineCoverageRecall: 0.7,
 } as const;
 
+/* ------------------------------------------------------------------ */
+/* Text matching                                                       */
+/* ------------------------------------------------------------------ */
+
+const ONES = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const ORDINAL: Record<string, string> = {
+  one: "first", two: "second", three: "third", five: "fifth", eight: "eighth", nine: "ninth", twelve: "twelfth",
+};
+
+function below1000(n: number): string[] {
+  const words: string[] = [];
+  if (n >= 100) {
+    words.push(ONES[Math.floor(n / 100)], "hundred");
+    n %= 100;
+    if (n === 0) return words;
+  }
+  if (n < 20) words.push(ONES[n]);
+  else {
+    words.push(TENS[Math.floor(n / 10)]);
+    if (n % 10) words.push(ONES[n % 10]);
+  }
+  return words;
+}
+
+/** Cardinal words for 0 … 999,999,999,999. */
+export function numberToWords(n: number): string[] {
+  if (!Number.isInteger(n) || n < 0 || n >= 1e12) return [String(n)];
+  if (n === 0) return ["zero"];
+  const words: string[] = [];
+  for (const [size, name] of [[1e9, "billion"], [1e6, "million"], [1e3, "thousand"]] as const) {
+    if (n >= size) {
+      words.push(...below1000(Math.floor(n / size)), name);
+      n %= size;
+    }
+  }
+  if (n > 0) words.push(...below1000(n));
+  return words;
+}
+
