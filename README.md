@@ -71,3 +71,16 @@ its video voice-overs.
 
 ## Development
 
+```bash
+npm run check    # TypeScript
+npm test         # unit, CLI and live Studio HTTP tests
+```
+
+The full guide (reading script, quality thresholds, similarity calibration,
+settings, environment variables, troubleshooting) is in
+[docs/voice-cloning.md](docs/voice-cloning.md).
+
+## Consent
+
+Only clone a voice you have the right to use. The reading script starts with
+a consent line in your own voice, and the build refuses to run without it.
