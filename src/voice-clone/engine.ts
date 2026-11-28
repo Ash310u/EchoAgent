@@ -248,3 +248,32 @@ export class CloneVoiceEngine {
   }
 }
 
+const engines = new Map<string, CloneVoiceEngine>();
+
+/** One engine per profile per process. */
+export function cloneEngineFor(
+  name: string,
+  conds: string,
+  settings: VoiceSettings,
+  root = process.cwd()
+): CloneVoiceEngine {
+  const key = `${name}:${JSON.stringify(settings)}`;
+  let engine = engines.get(key);
+  if (!engine) {
+    engine = new CloneVoiceEngine(name, conds, settings, root);
+    engines.set(key, engine);
+  }
+  return engine;
+}
+
+/** Stop every engine of one profile, e.g. before rebuilding its conditioning. */
+export async function closeCloneEngine(name: string): Promise<void> {
+  const matching = [...engines.entries()].filter(([, engine]) => engine.profileName === name);
+  for (const [key] of matching) engines.delete(key);
+  await Promise.all(matching.map(([, engine]) => engine.close()));
+}
+
+export async function closeCloneEngines(): Promise<void> {
+  await Promise.all([...engines.values()].map(engine => engine.close()));
+  engines.clear();
+}
