@@ -179,3 +179,70 @@ function checkEngine(): void {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* Background jobs (one at a time)                                     */
+/* ------------------------------------------------------------------ */
+
+type Job = {
+  id: number;
+  kind: "build" | "check";
+  profile: string;
+  status: "running" | "done" | "blocked" | "failed";
+  log: string[];
+  readiness: Readiness | null;
+  error: string | null;
+  startedAt: number;
+  finishedAt: number | null;
+};
+
+let job: Job | null = null;
+let nextJobId = 1;
+
+function startJob(kind: Job["kind"], profile: string): Job {
+  if (job?.status === "running") throw new Error(`A ${job.kind} of "${job.profile}" is already running.`);
+  const current: Job = {
+    id: nextJobId++,
+    kind,
+    profile,
+    status: "running",
+    log: [],
+    readiness: null,
+    error: null,
+    startedAt: Date.now(),
+    finishedAt: null,
+  };
+  job = current;
+  const log = (message: string) => {
+    current.log.push(message);
+    if (current.log.length > 400) current.log.shift();
+  };
+  void (async () => {
+    try {
+      if (kind === "check") {
+        const analysis = await analyzeRecordings(profile, log);
+        current.readiness = analysis.readiness;
+        current.status = analysis.readiness.buildable ? "done" : "blocked";
+      } else {
+        // Free the GPU: a loaded speaking engine and a build would not both fit.
+        await closeCloneEngine(profile);
+        const manifest = await buildProfile(profile, log);
+        current.readiness = manifest.readiness;
+        current.status = "done";
+        log(`Done. Self-test similarity ${manifest.selftest.similarity.toFixed(3)} (${manifest.selftest.grade}).`);
+      }
+    } catch (error) {
+      if (error instanceof BuildBlockedError) {
+        current.readiness = error.readiness;
+        current.status = "blocked";
+      } else {
+        current.status = "failed";
+        current.error = (error as Error).message;
+        log(`✘ ${(error as Error).message}`);
+      }
+    } finally {
+      current.finishedAt = Date.now();
+    }
+  })();
+  return current;
+}
+
