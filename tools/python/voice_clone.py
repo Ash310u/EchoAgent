@@ -302,3 +302,56 @@ def free_gpu(model=None):
 
     import torch
 
+    del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+GPU_FULL_HINT = (
+    "the GPU ran out of memory (other apps are using it); continuing on the CPU, "
+    "which is slower. Close GPU-heavy apps or set VOICE_DEVICE=cpu to skip the GPU attempt."
+)
+
+
+def trim_silence(wav, sample_rate, threshold_db=-50.0, keep_sec=0.05):
+    rms = frame_rms(wav, sample_rate)
+    loud = np.where(np.array([to_db(v) for v in rms]) > threshold_db)[0]
+    if len(loud) == 0:
+        return wav
+    size = int(sample_rate * FRAME_SEC)
+    keep = int(sample_rate * keep_sec)
+    a = max(0, loud[0] * size - keep)
+    b = min(len(wav), (loud[-1] + 1) * size + keep)
+    return wav[a:b]
+
+
+def expected_seconds(text):
+    words = max(1, len(text.split()))
+    return words / 2.6
+
+
+def synthesize(torch, model, text, output, settings, seed):
+    """Generate one utterance; re-roll when the length is implausible."""
+    budget = expected_seconds(text)
+    attempts = 0
+    for attempt in range(3):
+        attempts = attempt + 1
+        torch.manual_seed(seed + attempt)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed + attempt)
+        with torch.inference_mode():
+            wav = model.generate(
+                text,
+                exaggeration=settings["exaggeration"],
+                cfg_weight=settings["cfgWeight"],
+                temperature=settings["temperature"],
+            )
+        samples = trim_silence(wav.squeeze(0).float().cpu().numpy().astype(np.float32), model.sr)
+        seconds = len(samples) / float(model.sr)
+        if budget * 0.35 <= seconds <= max(4.0, budget * 2.2):
+            break
+        log(f"implausible length {seconds:.1f}s for ~{budget:.1f}s of text, retrying")
+    sf.write(output, samples, model.sr, subtype="PCM_16")
+    return {"durationSec": round(len(samples) / float(model.sr), 3), "attempts": attempts}
+
