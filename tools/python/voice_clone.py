@@ -398,3 +398,47 @@ def run_profile(config, device):
     log(f"speaker embedding averaged over {len(embeddings)} clips")
     ready_conds(torch, model, settings["exaggeration"])
 
+    os.makedirs(config["selftestDir"], exist_ok=True)
+    samples = []
+    for index, text in enumerate(config["selftestSentences"]):
+        output = os.path.join(config["selftestDir"], f"selftest-{index + 1:02d}.wav")
+        started = time.time()
+        result = synthesize(torch, model, text, output, settings, settings["seed"])
+        elapsed = time.time() - started
+        similarity = float(embed_files(model, [output])[0] @ speaker)
+        samples.append({
+            "text": text,
+            "file": output,
+            "similarity": round(similarity, 4),
+            "durationSec": result["durationSec"],
+            "generateSec": round(elapsed, 2),
+            "attempts": result["attempts"],
+        })
+        log(f"self-test {index + 1}: similarity {similarity:.3f}")
+    return {
+        "done": True,
+        "device": device,
+        "embeddingClips": len(embeddings),
+        "recordingConsistency": round(float(np.mean(consistency)), 4),
+        "samples": samples,
+    }
+
+
+def cmd_profile(args):
+    with open(args.config, encoding="utf-8") as handle:
+        config = json.load(handle)
+    device = resolve_device(args.device)
+    result, fallback = None, False
+    try:
+        result = run_profile(config, device)
+    except Exception as error:  # noqa: BLE001
+        if device == "cpu" or not is_oom(error):
+            raise
+        fallback = True
+    if fallback:
+        # Outside the except block: the traceback no longer pins the GPU model.
+        log(GPU_FULL_HINT)
+        free_gpu()
+        result = run_profile(config, "cpu")
+    emit(result)
+
