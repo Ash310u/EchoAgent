@@ -76,3 +76,38 @@ describe("number spelling for matching", () => {
     assert.equal(spellNumbers("a $5 server"), "a five dollars server");
   });
 
+  test("normalisation drops punctuation, apostrophes, 'and' and the name placeholder", () => {
+    assert.deepEqual(normalizeWords("It's open-source, and FREE!"), ["its", "open", "source", "free"]);
+    assert.deepEqual(normalizeWords("My name is [say your name]."), ["my", "name", "is"]);
+  });
+});
+
+describe("alignment", () => {
+  test("maps heard words onto the reference in order, skipping insertions", () => {
+    const aligned = alignWords(["the", "uh", "birch", "canoe"], ["the", "birch", "canoe", "slid"]);
+    assert.deepEqual([...aligned], [0, -1, 1, 2]);
+  });
+
+  test("a line split across clips at a comma pause is still fully covered", () => {
+    const parts = [clip("Glue the sheet,"), clip("to the dark blue background.")];
+    const matches = matchClips(parts, SCRIPT);
+    const words = (matches[0].lineWords.L002 ?? 0) + (matches[1].lineWords.L002 ?? 0);
+    assert.equal(words, normalizeWords(SCRIPT.find(line => line.id === "L002")!.text).length);
+    assert.equal(matches[0].precision, 1);
+  });
+
+  test("numbers read aloud match their spelled-out line", () => {
+    const [match] = matchClips([clip("Version 2.0 landed on March 15th.")], SCRIPT);
+    assert.deepEqual(match.lineIds, ["L003"]);
+    assert.equal(match.precision, 1);
+  });
+
+  test("a line-by-line take is aligned only to its own line", () => {
+    const [match] = matchClips(
+      [clip("The birch canoe slid on the smooth planks.", { expectedLineId: "L002", sourceFile: "L002.webm" })],
+      SCRIPT
+    );
+    assert.equal(match.lineIds.includes("L001"), false);
+    assert.ok(match.precision < 0.5);
+  });
+
