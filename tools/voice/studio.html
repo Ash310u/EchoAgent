@@ -484,3 +484,64 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); uploadFiles([...e.dataTransfer.files]); };
 
+/* ---------------- 2. build ---------------- */
+const LEVEL = { insufficient: ["Not enough yet", "bad"], minimum: ["Minimum: works", "warn"], recommended: ["Recommended ✔", "ok"], excellent: ["Excellent ★", "ok"] };
+function renderBuild(job, running) {
+  const p = S.state.profile;
+  const busy = running;
+  $("build").disabled = busy; $("check").disabled = busy;
+  $("build").innerHTML = busy && job && job.kind === "build" ? '<span class="spinner"></span> Building…' : (p.built ? "🔨 Rebuild my voice" : "🔨 Build my voice");
+  $("check").innerHTML = busy && job && job.kind === "check" ? '<span class="spinner"></span> Checking…' : "Check recordings only";
+  if (running && !job) $("build-status").textContent = `Busy with "${S.state.job.profile}"…`;
+  else if (job && job.status === "running") $("build-status").textContent = job.log[job.log.length - 1] || "starting…";
+  else if (job && job.status === "failed") $("build-status").textContent = "✘ " + job.error;
+  else if (job && job.status === "blocked") $("build-status").textContent = "Not enough clean speech yet. See what to record below.";
+  else $("build-status").textContent = "";
+  if (job) {
+    const text = job.log.join("\n");
+    if ($("log").textContent !== text) { $("log").textContent = text; $("log").scrollTop = 1e9; }
+  }
+  const chip = $("build-chip");
+  chip.textContent = p.built ? `built · ${p.manifest.selftest.grade}` : "not built yet";
+  chip.className = "chip " + (p.built ? "ok" : "");
+  const readiness = (job && job.readiness) || (p.manifest && p.manifest.readiness) || p.analysis;
+  $("readiness").classList.toggle("hidden", !readiness);
+  if (readiness) {
+    const [label, cls] = LEVEL[readiness.level];
+    $("r-level").innerHTML = `<span class="chip ${cls}">${label}</span>`;
+    $("r-min").textContent = `${mins(readiness.usableSec)} min`;
+    $("r-core").textContent = Math.round(readiness.coreCoverage * 100) + "%";
+    $("r-consent").textContent = readiness.consent ? "✔" : "✘ missing";
+    setHtml($("r-advice"), readiness.advice.map(a => `<li>${escapeHtml(a)}</li>`).join(""));
+  }
+  $("result").classList.toggle("hidden", !p.built);
+  if (p.built) {
+    const m = p.manifest;
+    $("s-sim").textContent = Math.round(m.selftest.similarity * 100) + "%";
+    $("s-grade").textContent = { strong: "strong match", good: "good match", weak: "weak: record more clean speech", poor: "poor: re-record in a quieter room" }[m.selftest.grade];
+    $("s-when").textContent = new Date(m.updatedAt).toLocaleString();
+    $("s-device").textContent = `on ${m.device}`;
+    setHtml($("selftest"), m.selftest.samples.map(s =>
+      `<tr><td>${escapeHtml(s.text)}</td><td class="dim">${Math.round(s.similarity * 100)}%</td><td><audio controls preload="none" src="${s.url}"></audio></td></tr>`).join("") +
+      (p.referenceUrl ? `<tr><td class="dim">Your reference clip (what the engine copies)</td><td></td><td><audio controls preload="none" src="${p.referenceUrl}"></audio></td></tr>` : ""));
+  }
+  if (p.reportUrl) $("report").href = p.reportUrl;
+  $("report").classList.toggle("hidden", !p.reportUrl);
+}
+async function startJob(kind) {
+  try {
+    await api(`/api/${kind}?${q(S.profile)}`, { method: "POST" });
+    $("log-box").open = true;
+    poll();
+  } catch (e) { $("build-status").textContent = "✘ " + e.message; }
+}
+$("build").onclick = () => startJob("build");
+$("check").onclick = () => startJob("check");
+function poll() {
+  clearInterval(S.polling);
+  S.polling = setInterval(async () => {
+    await refresh();
+    if (!S.state.job || S.state.job.status !== "running") clearInterval(S.polling);
+  }, 1500);
+}
+
