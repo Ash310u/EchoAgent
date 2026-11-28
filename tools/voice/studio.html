@@ -237,3 +237,65 @@
   </section>
 </main>
 
+<script>
+const $ = id => document.getElementById(id);
+const S = { state: null, profile: new URLSearchParams(location.search).get("profile") || localStorage.getItem("voiceStudioProfile") || "",
+            index: 0, takes: new Set(), polling: null, speaking: false };
+let stream = null, recorder = null, chunks = [], analyser = null, peakHold = 0, quietFrames = 0, clipFrames = 0;
+
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  const body = await response.json().catch(() => ({ ok: false, error: response.statusText }));
+  if (!response.ok || body.ok === false) throw new Error(body.error || response.statusText);
+  return body;
+}
+const q = name => `profile=${encodeURIComponent(name)}`;
+const mins = s => (s / 60).toFixed(1);
+
+async function refresh() {
+  const state = await api(`/api/state?${S.profile ? q(S.profile) : ""}`);
+  S.state = state;
+  if (S.profile && !state.profile) S.profile = "";
+  if (!S.profile && state.profiles.length) { S.profile = (state.profiles.find(p => p.active) || state.profiles[0]).name; return refresh(); }
+  if (state.profile) S.takes = new Set(state.profile.takes);
+  if (S.profile) localStorage.setItem("voiceStudioProfile", S.profile);
+  render();
+}
+
+function render() {
+  const st = S.state, p = st.profile;
+  // header
+  const engine = $("engine");
+  engine.textContent = st.engine.checking ? "checking engine…" : st.engine.ready ? `✔ engine ready · ${st.engine.detail}` : "✘ engine not installed";
+  engine.className = "chip " + (st.engine.checking ? "" : st.engine.ready ? "ok" : "bad");
+  $("engine-missing").classList.toggle("hidden", st.engine.ready || st.engine.checking);
+  $("engine-missing").textContent = st.engine.detail;
+  $("narrator").textContent = "Default voice: " + (st.narrator ? `🎙 ${st.narrator}` : "none");
+  // profile picker
+  const select = $("profile-select");
+  setHtml(select, st.profiles.length
+    ? st.profiles.map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.name)}${item.built ? ` · built (${item.similarity.toFixed(2)})` : " · not built"}${item.active ? " · ▶ in use" : ""}</option>`).join("")
+    : "<option value=''>no profiles yet</option>");
+  if (S.profile && select.value !== S.profile) select.value = S.profile;
+  $("no-profile").classList.toggle("hidden", !!p);
+  const running = st.job && st.job.status === "running";
+  const ownJob = st.job && p && st.job.profile === p.name ? st.job : null;
+  const takeCount = p ? p.takes.length + p.uploads.length : 0;
+  setEnabled("step-record", !!p);
+  setEnabled("step-build", !!p && takeCount > 0 && st.engine.ready);
+  setEnabled("step-try", !!p && p.built && st.engine.ready);
+  setEnabled("step-use", !!p && p.built);
+  if (!p) return;
+  renderRecord();
+  renderUploads();
+  renderBuild(ownJob, running);
+  renderTry();
+  // use
+  const inUse = st.narrator === p.name;
+  $("use-text").textContent = inUse
+    ? `✔ "${p.name}" is the default voice. Apps that read voices/active.json (such as GitHub Showcase) use it.`
+    : `The default voice is ${st.narrator ? `"${st.narrator}"` : "not set"}. Make "${p.name}" the default below.`;
+  $("use").disabled = !p.built || inUse;
+  $("use-kokoro").disabled = !st.narrator;
+}
+
