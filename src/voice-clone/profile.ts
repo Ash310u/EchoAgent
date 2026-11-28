@@ -284,3 +284,25 @@ export function resolveActiveVoice(
   };
 }
 
+/** Only the keys present in settings.json, so the build's values stay the base. */
+function readSettingsOverride(name: string, root: string): Partial<VoiceSettings> {
+  const { settings } = profilePaths(name, root);
+  if (!fs.existsSync(settings)) return {};
+  try {
+    const raw = JSON.parse(fs.readFileSync(settings, "utf8")) as Record<string, unknown>;
+    const normalized = normalizeSettings(raw);
+    return Object.fromEntries(
+      (Object.keys(DEFAULT_SETTINGS) as (keyof VoiceSettings)[])
+        .filter(key => raw[key] !== undefined)
+        .map(key => [key, normalized[key]])
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function describeVoice(voice: ActiveVoice, kokoroVoice: string): string {
+  return voice.engine === "kokoro"
+    ? `kokoro:${kokoroVoice}`
+    : `clone:${voice.name} (${voice.manifest.engine}, similarity ${voice.manifest.selftest.similarity.toFixed(2)})`;
+}
