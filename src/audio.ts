@@ -126,3 +126,39 @@ async function silenceWav(ms: number, sampleRate: number, target: string): Promi
   });
 }
 
+/**
+ * The inter-chunk pause schedule used by `concatChunks`. `schedule[i]` is the
+ * silence inserted *before* chunk `i`:
+ * the previous segment's `pauseAfterMs` when it declared one, the configured
+ * fallback otherwise, and nothing before the first chunk.
+ */
+export function pauseSchedule(
+  chunkCount: number,
+  segments: PausedSegment[] | undefined,
+  fallbackMs: number
+): number[] {
+  const schedule: number[] = [0];
+  for (let index = 1; index < chunkCount; index += 1) {
+    schedule.push(segments?.[index - 1]?.pauseAfterMs ?? fallbackMs);
+  }
+  return schedule;
+}
+
+/**
+ * Concatenate measured chunks with the intentional per-segment pauses.
+ * `segments` supplies the phrase-level schedule; without it the fallback
+ * pause applies between every pair. No silence is appended after the last
+ * chunk. Returns the merged file plus its measured properties.
+ */
+export async function concatChunks(
+  chunks: SynthesizedChunk[],
+  outputWav: string,
+  pauseMs: number = 120,
+  segments?: PausedSegment[]
+): Promise<AudioMeasurement> {
+  if (chunks.length === 0) throw new AudioError("No audio chunks were produced.");
+  if (chunks.length === 1) {
+    await fs.copyFile(chunks[0].file, outputWav);
+    return probeAudio(outputWav);
+  }
+
