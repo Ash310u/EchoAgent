@@ -36,3 +36,53 @@ export type SynthesizedChunk = AudioChunk & {
   hasPhonemeTimings: boolean;
 };
 
+/** Anything with an optional pause after it (e.g. a sentence). */
+export type PausedSegment = { pauseAfterMs?: number };
+
+export class AudioError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AudioError";
+  }
+}
+
+type RunOptions = {
+  input?: string;
+  timeout?: number;
+  maxBuffer?: number;
+};
+
+/** `execFile` with an explicit signature; the promisified overloads are ambiguous. */
+function run(
+  command: string,
+  args: string[],
+  options: RunOptions = {}
+): Promise<{ stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      command,
+      args,
+      {
+        encoding: "utf8",
+        maxBuffer: options.maxBuffer ?? 20 * 1024 * 1024,
+        timeout: options.timeout,
+        windowsHide: true,
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(
+            new Error(
+              `${command} exited with code ${(error as NodeJS.ErrnoException & { code?: number | string }).code ?? "?"}: ${String(stderr || error.message).slice(0, 800)}`
+            )
+          );
+          return;
+        }
+        resolve({ stdout: String(stdout), stderr: String(stderr) });
+      }
+    );
+    if (options.input !== undefined) {
+      child.stdin?.end(options.input);
+    }
+  });
+}
+
