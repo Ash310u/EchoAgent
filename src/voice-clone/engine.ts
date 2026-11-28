@@ -36,3 +36,44 @@ export function parseProtocolLine(line: string): Record<string, unknown> | null 
   }
 }
 
+/** Split a stream into complete lines, keeping the unfinished tail buffered. */
+export function lineSplitter(onLine: (line: string) => void): (chunk: Buffer | string) => void {
+  let buffer = "";
+  return chunk => {
+    buffer += chunk.toString();
+    let index = buffer.indexOf("\n");
+    while (index >= 0) {
+      onLine(buffer.slice(0, index));
+      buffer = buffer.slice(index + 1);
+      index = buffer.indexOf("\n");
+    }
+  };
+}
+
+export type SynthesisResult = { durationSec: number; attempts: number; generateSec: number };
+
+type Pending = {
+  resolve: (result: SynthesisResult) => void;
+  reject: (error: Error) => void;
+};
+
+export class VoiceEngineError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "VoiceEngineError";
+  }
+}
+
+/** First start downloads ~3 GB of weights, so the ready timeout is generous. */
+const READY_TIMEOUT_MS = Number(process.env.VOICE_READY_TIMEOUT_MS ?? 20 * 60_000);
+const REQUEST_TIMEOUT_MS = Number(process.env.VOICE_REQUEST_TIMEOUT_MS ?? 5 * 60_000);
+
+export class CloneVoiceEngine {
+  private child: ChildProcessWithoutNullStreams | null = null;
+  private ready: Promise<{ device: string }> | null = null;
+  private pending = new Map<number, Pending>();
+  private nextId = 1;
+  private stderrTail: string[] = [];
+  private configFile: string | null = null;
+  device = "unknown";
+
