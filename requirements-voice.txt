@@ -1,0 +1,15 @@
+# Voice-cloning engine: installed into .venv-voice by `npm run voice:setup`
+# (install/voice.sh, install/voice.bat). Kept apart from requirements.txt:
+# PyTorch pins its own NumPy/CUDA stack and needs Python 3.10-3.12.
+#
+# Versions are the combination verified end to end by `voice:clone build`.
+
+# perth (Chatterbox's audio watermarker) still imports pkg_resources,
+# which setuptools 81 removed.
+setuptools<81
+numpy>=1.24,<1.27
+
+chatterbox-tts==0.1.7
+faster-whisper>=1.0
+soundfile>=0.12
+librosa>=0.10
