@@ -119,3 +119,38 @@ function check(): boolean {
   return ok;
 }
 
+function init(name: string): void {
+  const paths = profilePaths(validateProfileName(name));
+  const existed = fs.existsSync(paths.dir);
+  fs.mkdirSync(paths.raw, { recursive: true });
+  fs.copyFileSync(defaultReadingScriptPath(), paths.readingScript);
+  if (!fs.existsSync(paths.settings)) {
+    fs.writeFileSync(paths.settings, `${JSON.stringify(DEFAULT_SETTINGS, null, 2)}\n`, "utf8");
+  }
+  say(`${existed ? "Profile already existed; refreshed" : "Created"} ${rel(paths.dir)}/
+  raw/                 ← your recordings go here
+  reading-script.md    ← what to read aloud
+  settings.json        ← delivery tuning (energy, pacing), optional
+
+Next:
+  npm run voice:clone -- record ${name}     (record in the browser), or
+  drop your own recordings into ${rel(paths.raw)}/
+Then:
+  npm run voice:clone -- build ${name}
+
+Not sure what to read or for how long?  npm run voice:clone -- guide`);
+}
+
+function printReadiness(readiness: BuildBlockedError["readiness"]): void {
+  const icon = { insufficient: "✘", minimum: "◐", recommended: "●", excellent: "★" }[readiness.level];
+  say(`\nReadiness: ${icon} ${readiness.level.toUpperCase()}`);
+  say(`  clean speech   ${(readiness.usableSec / 60).toFixed(1)} min  (minimum ${READINESS.minimumSec / 60}, recommended ${READINESS.recommendedSec / 60}, excellent ${READINESS.excellentSec / 60})`);
+  say(`  rejected       ${(readiness.rejectedSec / 60).toFixed(1)} min`);
+  say(`  core lines     ${Math.round(readiness.coreCoverage * 100)}%    extras ${Math.round(readiness.narrationCoverage * 100)}%`);
+  say(`  consent line   ${readiness.consent ? "✔ recorded" : "✘ missing"}`);
+  if (readiness.advice.length) {
+    say("\nNext:");
+    for (const item of readiness.advice) say(`  • ${item}`);
+  }
+}
+
