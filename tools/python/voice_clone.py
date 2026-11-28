@@ -542,3 +542,6 @@ def main():
     args = parser.parse_args()
     {"analyze": cmd_analyze, "profile": cmd_profile, "serve": cmd_serve, "warmup": cmd_warmup}[args.command](args)
 
+
+if __name__ == "__main__":
+    main()
