@@ -55,3 +55,38 @@ function manifest(name: string): VoiceManifest {
   };
 }
 
+function build(name: string): void {
+  writeManifest(manifest(name), root);
+  fs.writeFileSync(profilePaths(name, root).conds, "conds");
+}
+
+describe("profile store", () => {
+  test("names are validated and 'kokoro' is reserved", () => {
+    assert.equal(validateProfileName("ashu_2"), "ashu_2");
+    assert.throws(() => validateProfileName("../etc"), /not a valid profile name/);
+    assert.throws(() => validateProfileName("Kokoro"), /reserved/);
+    assert.throws(() => validateProfileName(undefined), /Give the profile a name/);
+  });
+
+  test("settings are merged over defaults and clamped", () => {
+    assert.deepEqual(normalizeSettings(undefined), DEFAULT_SETTINGS);
+    const settings = normalizeSettings({ exaggeration: 9, cfgWeight: -1, temperature: "x", seed: 12.6 });
+    assert.equal(settings.exaggeration, 2);
+    assert.equal(settings.cfgWeight, 0);
+    assert.equal(settings.temperature, DEFAULT_SETTINGS.temperature);
+    assert.equal(settings.seed, 13);
+  });
+
+  test("listing reports built and active profiles", () => {
+    build("ashu");
+    fs.mkdirSync(profilePaths("draft", root).raw, { recursive: true });
+    fs.writeFileSync(path.join(profilePaths("draft", root).raw, "take.wav"), "");
+    setActiveProfile("ashu", root);
+    const listing = listProfiles(root);
+    assert.deepEqual(
+      listing.map(item => [item.name, item.built, item.active, item.recordings]),
+      [["ashu", true, true, 0], ["draft", false, false, 1]]
+    );
+  });
+});
+
