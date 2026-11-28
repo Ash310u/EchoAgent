@@ -72,3 +72,40 @@ transformer in bfloat16 (~2.4 GB peak). If the GPU is full it says so and
 continues on the CPU, which works but is about 5–10× slower. CPU-only machines
 work the same way. Apple Silicon uses MPS automatically (not yet tested on a Mac).
 
+## 2. What to read, and how much
+
+The text is [`docs/voice/reading-script.md`](voice/reading-script.md) (copied
+into `voices/<name>/reading-script.md` by `init`). Every line has an id such as
+`L042`.
+
+| Part | Lines | Reading time | Clean speech | |
+| --- | --- | --- | --- | --- |
+| Consent | `L000` | 5 s | | **Required**: the build refuses without it |
+| Core | `L001`–`L024` | **~3 min** | ~2.4 min | **Required, and all you need** |
+| Extras | `L201`–`L208` | ~3 min | ~2 min | Optional: a steadier voice, or spare takes if your room is noisy |
+
+**Why so short?** The engine copies a voice from about 10 seconds of your
+best audio, and confirms who you are by averaging a few dozen clean clips. It
+needs *variety and quality*, not length, so every core line is built for that:
+
+- **4–10 seconds long**, the length the engine learns from best (single words
+  are useless to it);
+- **every English sound** packed into seven dense sentences (`L001`–`L007`);
+- **tech vocabulary and numbers** (`L008`–`L013`), so the clone says them the way you do;
+- **three energies**: excited hooks (`L014`–`L018`), calm explanations and
+  endings (`L019`–`L024`), so the clone isn't monotone.
+
+Measured on test speakers: a 2 min 48 s reading of the core cloned exactly as
+well (similarity 0.913) as a 15-minute reading (0.914), and even 1 minute of
+clean speech scored 0.919.
+
+"Clean speech" is what the build keeps: your voice without the pauses between
+lines and without rejected takes. The **readiness indicator** grades it:
+
+| Level | Clean speech | Meaning |
+| --- | --- | --- |
+| ✘ insufficient | under 1 min, or no consent line | not buildable; the build tells you exactly what to record |
+| ◐ minimum | 1 min (≈ the first 10 core lines) | works |
+| ● recommended | 2 min (the whole core) | the target |
+| ★ excellent | 3.5 min (core + extras) | steadiest result, with spares |
+
