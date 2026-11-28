@@ -149,3 +149,43 @@ export function listRecordings(name: string, root = process.cwd()): string[] {
     .map(file => path.join(raw, file));
 }
 
+export function readManifest(name: string, root = process.cwd()): VoiceManifest | null {
+  const { manifest } = profilePaths(name, root);
+  try {
+    const parsed = JSON.parse(fs.readFileSync(manifest, "utf8")) as VoiceManifest;
+    return parsed.schema === MANIFEST_SCHEMA ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeManifest(manifest: VoiceManifest, root = process.cwd()): void {
+  const paths = profilePaths(manifest.name, root);
+  fs.mkdirSync(paths.profile, { recursive: true });
+  const temp = `${paths.manifest}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  fs.renameSync(temp, paths.manifest);
+}
+
+/** Merge settings.json over the defaults; out-of-range values are clamped. */
+export function normalizeSettings(input: unknown): VoiceSettings {
+  const source = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const out = { ...DEFAULT_SETTINGS };
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof VoiceSettings)[]) {
+    const value = Number(source[key]);
+    if (source[key] === undefined || !Number.isFinite(value)) continue;
+    const [low, high] = SETTING_LIMITS[key];
+    out[key] = Math.min(high, Math.max(low, key === "seed" ? Math.round(value) : value));
+  }
+  return out;
+}
+
+export function readSettings(name: string, root = process.cwd()): VoiceSettings {
+  const { settings } = profilePaths(name, root);
+  try {
+    return normalizeSettings(JSON.parse(fs.readFileSync(settings, "utf8")));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
