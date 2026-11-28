@@ -354,3 +354,40 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
         return;
       }
 
+      if (method === "GET" && url.pathname === "/api/state") {
+        const requested = url.searchParams.get("profile");
+        const profiles = listProfiles().map(item => ({
+          name: item.name,
+          built: item.built,
+          active: item.active,
+          recordings: item.recordings,
+          similarity: item.manifest?.selftest.similarity ?? null,
+          grade: item.manifest?.selftest.grade ?? null,
+        }));
+        const selected = requested && profiles.some(item => item.name === requested) ? requested : null;
+        send(res, 200, {
+          engine: engineStatus,
+          narrator: process.env.SHOWCASE_VOICE ? `SHOWCASE_VOICE=${process.env.SHOWCASE_VOICE}` : readActiveProfileName(),
+          profiles,
+          script: { lines, summary: summarizeScript(lines), wordsPerMinute: WORDS_PER_MINUTE, path: path.relative(process.cwd(), defaultReadingScriptPath()) },
+          thresholds: { minimumMin: READINESS.minimumSec / 60, recommendedMin: READINESS.recommendedSec / 60, excellentMin: READINESS.excellentSec / 60 },
+          limits: { speakChars: MAX_SPEAK_CHARS },
+          job,
+          profile: selected ? profileState(selected) : null,
+        });
+        return;
+      }
+
+      if (method === "POST" && url.pathname === "/api/profiles") {
+        const body = await readJson(req);
+        const name = validateProfileName(String(body.name ?? "").trim());
+        const paths = profilePaths(name);
+        fs.mkdirSync(paths.raw, { recursive: true });
+        fs.copyFileSync(defaultReadingScriptPath(), paths.readingScript);
+        if (!fs.existsSync(paths.settings)) {
+          fs.writeFileSync(paths.settings, `${JSON.stringify(DEFAULT_SETTINGS, null, 2)}\n`, "utf8");
+        }
+        send(res, 200, { ok: true, name });
+        return;
+      }
+
