@@ -437,3 +437,45 @@ export function evaluateClips(clips: AnalyzedClip[], lines: ScriptLine[]): Evalu
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* Selection                                                           */
+/* ------------------------------------------------------------------ */
+
+export const REFERENCE = {
+  /** The engine conditions on roughly the first 10 s of reference audio. */
+  targetSec: 10,
+  maxSec: 14,
+  maxClips: 3,
+  embeddingClips: 40,
+} as const;
+
+function byScore(a: EvaluatedClip, b: EvaluatedClip): number {
+  return b.verdict.score - a.verdict.score || a.id.localeCompare(b.id);
+}
+
+/**
+ * The reference voice: the best clip, topped up with the next-best clips
+ * from the *same* recording (same mic and room) until ~10 s.
+ */
+export function selectReferenceClips(clips: EvaluatedClip[]): EvaluatedClip[] {
+  const usable = clips
+    .filter(clip => clip.verdict.usable && clip.durationSec >= 3 && !clip.match.lineIds.includes(CONSENT_LINE_ID))
+    .sort(byScore);
+  if (usable.length === 0) return [];
+  const chosen = [usable[0]];
+  let total = usable[0].durationSec;
+  const sameSource = usable.filter(
+    clip => clip !== usable[0] && clip.sourceFile === usable[0].sourceFile
+  );
+  const others = usable.filter(
+    clip => clip !== usable[0] && clip.sourceFile !== usable[0].sourceFile
+  );
+  for (const clip of [...sameSource, ...others]) {
+    if (total >= REFERENCE.targetSec || chosen.length >= REFERENCE.maxClips) break;
+    if (total + clip.durationSec > REFERENCE.maxSec) continue;
+    chosen.push(clip);
+    total += clip.durationSec;
+  }
+  return chosen;
+}
+
