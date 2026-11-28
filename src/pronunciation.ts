@@ -112,3 +112,36 @@ const EXACT: PronunciationEntry[] = [
   { display: "bunx", spoken: "bun X", matchMode: "case-insensitive" },
 ];
 
+/** Longest-first so `Node.js` wins over a hypothetical `js` entry. */
+const SORTED = [...EXACT].sort((a, b) => b.display.length - a.display.length);
+
+const ESCAPE = /[.*+?^${}()|[\]\\]/g;
+
+/** A spoken form made only of separated capital letters, e.g. "L L M". */
+const LETTER_SPELLING = /^(?:[A-Z] )*[A-Z]$/;
+
+/**
+ * Rewrite text for speech without touching the on-screen spelling.
+ * Replacement is whole-token so `Go` inside `Google` is never rewritten.
+ * Casing is ignored for acronym entries, and a plural acronym ("llms")
+ * keeps its "s" as a separate spoken letter ("L L M s").
+ */
+export function toSpoken(text: string): string {
+  let spoken = text;
+  for (const entry of SORTED) {
+    const core = entry.display.replace(ESCAPE, "\\$&");
+    const pluralize = LETTER_SPELLING.test(entry.spoken);
+    const source = `(?<![\\w])${core}${pluralize ? "(s)?" : ""}(?![\\w])`;
+    const pattern = new RegExp(source, entry.matchMode === "exact" ? "g" : "gi");
+    spoken = spoken.replace(pattern, (...args: unknown[]) => {
+      const suffix = pluralize ? args[1] : undefined;
+      return `${entry.spoken}${typeof suffix === "string" ? " s" : ""}`;
+    });
+  }
+  return spoken;
+}
+
+/** Exposed so tests can assert the dictionary has no duplicate keys. */
+export function pronunciationEntries(): readonly PronunciationEntry[] {
+  return EXACT;
+}
