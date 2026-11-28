@@ -1,0 +1,12 @@
+node_modules/
+
+# The voice engine environment (PyTorch, several GB)
+.venv-voice/
+
+# Personal voice profiles: recordings of your voice never go into git
+voices/*
+!voices/README.md
+
+.env
+__pycache__/
+*.pyc
