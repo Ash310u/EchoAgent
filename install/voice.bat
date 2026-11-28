@@ -40,3 +40,22 @@ where nvidia-smi >nul 2>nul && (
 %VPY% -m pip install -r requirements-voice.txt || goto fail
 %VPY% -c "import chatterbox, faster_whisper, torch; print(engine imports OK, torch, torch.__version__, CUDA if torch.cuda.is_available() else CPU only)" || goto fail
 
+if "%SKIP_MODELS%"=="1" (
+  echo SKIP_MODELS=1 - weights will download on the first build instead.
+) else (
+  echo Downloading the engine and recogniser weights, about 3 GB, one time...
+  %VPY% tools\python\voice_clone.py warmup || goto fail
+)
+
+echo.
+echo Voice engine ready: .venv-voice
+echo Next:  npm run voice:clone -- check
+echo        npm run voice:clone -- init your-name
+pause
+exit /b 0
+
+:fail
+echo.
+echo Voice engine installation failed - see the messages above.
+pause
+exit /b 1
