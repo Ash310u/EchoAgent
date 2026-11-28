@@ -35,3 +35,40 @@ before it is done:
 CLI and other apps use them too. The page runs on 127.0.0.1 only, and nothing is uploaded
 anywhere.
 
+### The same from the command line
+
+```bash
+npm run voice:clone -- check            # ffmpeg ✔ engine ✔ GPU ✔
+npm run voice:clone -- init ashu        # create voices/ashu/
+npm run voice:clone -- record ashu      # opens Voice Studio on this profile
+npm run voice:clone -- build ashu       # build the profile (~1 min on a GPU)
+npm run voice:clone -- test ashu "Your sentence here" --play
+npm run voice:clone -- use ashu         # make it the default voice
+```
+
+`npm run voice:clone -- help` lists every command and `npm run voice:clone -- guide`
+prints the recording instructions.
+
+## 1. Install the engine
+
+| OS | Command |
+| --- | --- |
+| any | `npm run voice:setup` |
+| Linux | `./install/voice.sh` |
+| macOS | `install/voice.command` (double-click) |
+| Windows | `install\voice.bat` |
+
+The installer creates `.venv-voice/`, a separate Python 3.11 environment with
+PyTorch, [Chatterbox](https://github.com/resemble-ai/chatterbox) (the
+cloning engine, MIT license) and faster-whisper (the recogniser that checks
+your recordings). It then downloads the weights (~3 GB, one time; set
+`SKIP_MODELS=1` to defer). It uses [uv](https://docs.astral.sh/uv/) when
+available, which brings its own Python, so your system Python version doesn't
+matter.
+
+**Hardware:** an NVIDIA GPU with 4 GB or more is recommended (tested on an RTX 3050
+6 GB laptop GPU that a desktop was also using). The engine loads its large
+transformer in bfloat16 (~2.4 GB peak). If the GPU is full it says so and
+continues on the CPU, which works but is about 5–10× slower. CPU-only machines
+work the same way. Apple Silicon uses MPS automatically (not yet tested on a Mac).
+
