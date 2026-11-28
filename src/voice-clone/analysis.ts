@@ -240,3 +240,73 @@ export function alignWords(heard: string[], reference: string[]): Int32Array {
   return result;
 }
 
+type Reference = { words: string[]; lineOf: string[] };
+
+function buildReference(lines: ScriptLine[]): Reference {
+  const words: string[] = [];
+  const lineOf: string[] = [];
+  for (const line of lines) {
+    for (const word of normalizeWords(line.text)) {
+      words.push(word);
+      lineOf.push(line.id);
+    }
+  }
+  return { words, lineOf };
+}
+
+/**
+ * Which script words did each clip read? Clips are aligned *per recording*,
+ * as one continuous word stream, so a line split across clips at a comma
+ * pause still counts as read. A line-by-line recording (`L042.webm`) is only
+ * aligned to its own line.
+ */
+export function matchClips(
+  clips: Pick<AnalyzedClip, "text" | "expectedLineId" | "sourceFile" | "startSec">[],
+  lines: ScriptLine[]
+): ClipMatch[] {
+  const matches: ClipMatch[] = clips.map(() => ({ lineIds: [], lineWords: {}, precision: 0 }));
+  const full = buildReference(lines);
+  const bySource = new Map<string, number[]>();
+  clips.forEach((clip, index) => {
+    const list = bySource.get(clip.sourceFile) ?? [];
+    list.push(index);
+    bySource.set(clip.sourceFile, list);
+  });
+
+  for (const indices of bySource.values()) {
+    indices.sort((a, b) => clips[a].startSec - clips[b].startSec);
+    const expected = clips[indices[0]].expectedLineId;
+    const reference = expected ? buildReference(lines.filter(line => line.id === expected)) : full;
+    const heard: string[] = [];
+    const owner: number[] = [];
+    for (const index of indices) {
+      for (const word of normalizeWords(clips[index].text)) {
+        heard.push(word);
+        owner.push(index);
+      }
+    }
+    if (heard.length * reference.words.length > MAX_ALIGNMENT_CELLS) {
+      throw new Error(
+        `A single recording is too long to align (${heard.length} words). Split it into files of ~20 minutes.`
+      );
+    }
+    const aligned = alignWords(heard, reference.words);
+    const heardPerClip = new Map<number, number>();
+    const matchedPerClip = new Map<number, number>();
+    aligned.forEach((refIndex, position) => {
+      const clip = owner[position];
+      heardPerClip.set(clip, (heardPerClip.get(clip) ?? 0) + 1);
+      if (refIndex < 0) return;
+      matchedPerClip.set(clip, (matchedPerClip.get(clip) ?? 0) + 1);
+      const lineId = reference.lineOf[refIndex];
+      const words = matches[clip].lineWords;
+      words[lineId] = (words[lineId] ?? 0) + 1;
+    });
+    const lineLength = new Map<string, number>();
+    reference.lineOf.forEach(id => lineLength.set(id, (lineLength.get(id) ?? 0) + 1));
+    for (const index of indices) {
+      const match = matches[index];
+      // Drop stray matches: a couple of common words landing in an unrelated
+      // line are alignment noise, not a reading of that line.
+      for (const [lineId, count] of Object.entries(match.lineWords)) {
+        const length = lineLength.get(lineId) ?? 0;
