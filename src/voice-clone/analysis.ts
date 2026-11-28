@@ -196,3 +196,47 @@ export function wordSimilarity(a: string, b: string): number {
   return (2 * lcsLength(left, right)) / (left.length + right.length);
 }
 
+/** Matrix-size guard: ~50M cells is ~100 MB of Uint16 and well under a second. */
+const MAX_ALIGNMENT_CELLS = 50_000_000;
+
+/**
+ * Align a heard word stream to a reference word stream (LCS with
+ * backtracking). Returns, for each heard word, the index of the reference
+ * word it matched, or -1.
+ */
+export function alignWords(heard: string[], reference: string[]): Int32Array {
+  const result = new Int32Array(heard.length).fill(-1);
+  const rows = heard.length;
+  const cols = reference.length;
+  if (rows === 0 || cols === 0) return result;
+  const width = cols + 1;
+  const table = new Uint16Array((rows + 1) * width);
+  for (let i = 1; i <= rows; i += 1) {
+    for (let j = 1; j <= cols; j += 1) {
+      table[i * width + j] =
+        heard[i - 1] === reference[j - 1]
+          ? table[(i - 1) * width + j - 1] + 1
+          : Math.max(table[(i - 1) * width + j], table[i * width + j - 1]);
+    }
+  }
+  // Backtrack preferring to skip *reference* words on ties: among equally
+  // long alignments this picks the earliest script position for each heard
+  // word, so a recording that stops early never "borrows" common words
+  // ("the", "one") from lines further down the script.
+  let i = rows;
+  let j = cols;
+  while (i > 0 && j > 0) {
+    const here = table[i * width + j];
+    if (table[i * width + j - 1] === here) {
+      j -= 1;
+    } else if (heard[i - 1] === reference[j - 1] && here === table[(i - 1) * width + j - 1] + 1) {
+      result[i - 1] = j - 1;
+      i -= 1;
+      j -= 1;
+    } else {
+      i -= 1;
+    }
+  }
+  return result;
+}
+
