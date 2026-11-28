@@ -307,3 +307,8 @@ async function main(): Promise<void> {
   }
 }
 
+main().catch(error => {
+  console.error(`\n✘ ${(error as Error).message}`);
+  process.exitCode = 1;
+});
+
