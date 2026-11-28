@@ -486,3 +486,46 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
         return;
       }
 
+      if (method === "POST" && url.pathname === "/api/settings") {
+        const body = await readJson(req);
+        const name = validateProfileName(String(body.profile ?? ""));
+        const settings = normalizeSettings({ ...readSettings(name), ...(body.settings as object) });
+        fs.writeFileSync(profilePaths(name).settings, `${JSON.stringify(settings, null, 2)}\n`, "utf8");
+        send(res, 200, { ok: true, settings });
+        return;
+      }
+
+      if (method === "POST" && url.pathname === "/api/use") {
+        const body = await readJson(req);
+        const target = String(body.profile ?? "");
+        if (target === "kokoro") setActiveProfile(null);
+        else {
+          const name = validateProfileName(target);
+          if (!readManifest(name) || !fs.existsSync(profilePaths(name).conds)) {
+            send(res, 400, { ok: false, error: `Build "${name}" before using it.` });
+            return;
+          }
+          setActiveProfile(name);
+        }
+        send(res, 200, { ok: true, narrator: readActiveProfileName() });
+        return;
+      }
+
+      send(res, 404, { ok: false, error: "not found" });
+    } catch (error) {
+      if (!res.headersSent) send(res, 400, { ok: false, error: (error as Error).message });
+      else res.end();
+    }
+  });
+
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const candidate = port + attempt;
+    const ok = await new Promise<boolean>(resolve => {
+      server.once("error", () => resolve(false));
+      server.listen(candidate, "127.0.0.1", () => resolve(true));
+    });
+    if (ok) return `http://127.0.0.1:${candidate}/`;
+  }
+  throw new Error(`No free port found from ${port} to ${port + 9}.`);
+}
+
