@@ -545,3 +545,45 @@ function poll() {
   }, 1500);
 }
 
+/* ---------------- 3. try ---------------- */
+let settingsLoadedFor = null;
+function renderTry() {
+  const p = S.state.profile;
+  if (settingsLoadedFor !== p.name) {
+    $("energy").value = p.settings.exaggeration; $("pace").value = p.settings.cfgWeight;
+    settingsLoadedFor = p.name;
+  }
+  $("energy-v").textContent = Number($("energy").value).toFixed(2);
+  $("pace-v").textContent = Number($("pace").value).toFixed(2);
+  $("chars").textContent = `${$("text").value.length} / ${S.state.limits.speakChars}`;
+  $("speak").disabled = S.speaking || !$("text").value.trim() || !p.built;
+  setHtml($("outputs"), p.outputs.map(o =>
+    `<tr><td class="dim">${escapeHtml(o.name)}</td><td><audio controls preload="none" src="${o.url}"></audio></td><td><a style="color:var(--accent)" href="${o.url}?download">⬇</a></td></tr>`).join(""));
+}
+for (const id of ["energy", "pace", "text"]) $(id).oninput = () => S.state?.profile && renderTry();
+$("speak").onclick = async () => {
+  S.speaking = true; renderTry();
+  const first = !S.warm;
+  $("speak").innerHTML = '<span class="spinner"></span> Speaking…';
+  $("speak-status").textContent = first ? "Loading your voice (about 15 seconds the first time)…" : "";
+  try {
+    const r = await api("/api/speak", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: S.profile, text: $("text").value,
+        settings: { exaggeration: Number($("energy").value), cfgWeight: Number($("pace").value) } }) });
+    S.warm = true;
+    $("speak-result").classList.remove("hidden");
+    $("speak-audio").src = r.url; $("speak-audio").play().catch(() => {});
+    $("speak-download").href = r.url + "?download";
+    $("speak-info").textContent = `${r.durationSec}s of audio · made in ${r.generateSec}s · ${r.name}`;
+    $("speak-status").textContent = "";
+    refresh();
+  } catch (e) { $("speak-status").textContent = "✘ " + e.message; }
+  S.speaking = false; $("speak").textContent = "🔊 Speak"; renderTry();
+};
+$("save-settings").onclick = async () => {
+  await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile: S.profile, settings: { exaggeration: Number($("energy").value), cfgWeight: Number($("pace").value) } }) });
+  $("speak-status").textContent = "✔ Saved: this energy and pace are now the default for this voice.";
+  refresh();
+};
+
