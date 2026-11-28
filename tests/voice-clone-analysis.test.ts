@@ -198,3 +198,21 @@ describe("readiness", () => {
     assert.ok(readiness.advice.some(item => /too noisy/.test(item)));
   });
 
+  test("id ranges compress for readable advice", () => {
+    assert.equal(compressIdRanges(["L003", "L001", "L002", "L007", "L009", "L010"]), "L001–L003, L007, L009–L010");
+  });
+});
+
+describe("similarity grades", () => {
+  test("calibrated against same/different speakers", () => {
+    // Measured: clone vs its own speaker 0.91–0.92; vs another speaker 0.55–0.64.
+    assert.equal(gradeSimilarity(0.914), "strong");
+    assert.equal(gradeSimilarity(0.8), "good");
+    assert.equal(gradeSimilarity(0.7), "weak");
+    assert.equal(gradeSimilarity(0.635), "poor");
+  });
+
+  test("thresholds stay ordered", () => {
+    assert.ok(QUALITY.minSnrDb < QUALITY.goodSnrDb);
+  });
+});
