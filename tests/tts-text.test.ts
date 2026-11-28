@@ -120,3 +120,38 @@ describe("speech text normalisation", () => {
       "Explore Opendray and pipeshub-ai."
     );
 
+    // Repeated identical acronyms or words across slashes/dashes are deduplicated
+    assert.equal(prepareTtsText("API/API and version/version."), "A P I and version.");
+    assert.equal(prepareTtsText("Call the API API."), "Call the A P I.");
+  });
+
+  test("app symbols like plus and hashtag are properly pronounced", () => {
+    // C# and C++
+    assert.equal(
+      prepareTtsText("Built with C# and C++ for high performance."),
+      "Built with C sharp and C plus plus for high performance."
+    );
+
+    // Hashtags
+    assert.equal(
+      prepareTtsText("Trending under #ai and #opensource."),
+      "Trending under hashtag ai and hashtag opensource."
+    );
+    assert.equal(
+      prepareTtsText("Tag it with #hashtag."),
+      "Tag it with hashtag."
+    );
+
+    // Number rank (#1 tool) vs issue numbers (#42)
+    assert.equal(
+      prepareTtsText("The #1 tool on GitHub, resolving #42."),
+      "The number one tool on Git Hub, resolving issue forty two."
+    );
+
+    // Plus signs in quantities and combinations
+    assert.equal(
+      prepareTtsText("Includes 100+ controls with REST + WebSocket support."),
+      "Includes one hundred plus controls with rest plus WebSocket support."
+    );
+  });
+});
