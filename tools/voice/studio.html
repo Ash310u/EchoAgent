@@ -587,3 +587,31 @@ $("save-settings").onclick = async () => {
   refresh();
 };
 
+/* ---------------- 4. use & profile ---------------- */
+$("use").onclick = async () => { await api("/api/use", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: S.profile }) }); refresh(); };
+$("use-kokoro").onclick = async () => { await api("/api/use", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: "kokoro" }) }); refresh(); };
+$("profile-select").onchange = () => { if (recording()) return; S.profile = $("profile-select").value; S.index = 0; S.warm = false; refresh().then(jumpToFirstMissing); };
+$("create").onclick = async () => {
+  const name = $("new-name").value.trim();
+  try {
+    await api("/api/profiles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    $("new-name").value = ""; S.profile = name; S.index = 0; await refresh(); jumpToFirstMissing();
+  } catch (e) { alert(e.message); }
+};
+
+function jumpToFirstMissing() {
+  if (!S.state?.profile) return;
+  const i = lines().findIndex(l => !S.takes.has(l.id) && l.part !== "narration");
+  S.index = i >= 0 ? i : 0; renderRecord();
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+
+refresh().then(() => {
+  jumpToFirstMissing();
+  if (S.state.job && S.state.job.status === "running") poll();
+  // Keep the engine chip fresh while the GPU check finishes.
+  if (S.state.engine.checking) setTimeout(refresh, 4000);
+}).catch(e => { document.body.innerHTML = `<main><h1>Voice Studio</h1><p>✘ ${escapeHtml(e.message)}</p></main>`; });
+</script>
+</body>
+</html>
