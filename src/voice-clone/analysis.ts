@@ -346,3 +346,57 @@ export function lineRecall(clips: { match: ClipMatch }[], lines: ScriptLine[]): 
 /* Clip quality                                                        */
 /* ------------------------------------------------------------------ */
 
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
+/** 1 inside the 4–10 s sweet spot, tapering to 0 at the hard limits. */
+function durationFit(seconds: number): number {
+  if (seconds >= 4 && seconds <= 10) return 1;
+  if (seconds < 4) return clamp01((seconds - QUALITY.minClipSec) / (4 - QUALITY.minClipSec));
+  return clamp01((QUALITY.maxClipSec - seconds) / (QUALITY.maxClipSec - 10));
+}
+
+export function evaluateClip(
+  clip: AnalyzedClip,
+  match: ClipMatch,
+  /** For line-by-line takes: did the whole take read its line? */
+  expectedLineRead = true
+): ClipVerdict {
+  const rejections: string[] = [];
+  const warnings: string[] = [];
+  const m = clip.metrics;
+
+  if (clip.durationSec < QUALITY.minClipSec) {
+    rejections.push(`too short (${clip.durationSec.toFixed(1)}s)`);
+  }
+  if (clip.durationSec > QUALITY.maxClipSec) {
+    rejections.push(`too long (${clip.durationSec.toFixed(1)}s) — pause between lines`);
+  }
+  if (m.clippingRatio > QUALITY.maxClippingRatio) {
+    rejections.push("distorted: the input is clipping — lower the mic gain");
+  } else if (m.clippingRatio > QUALITY.warnClippingRatio) {
+    warnings.push("a few clipped peaks — lower the mic gain slightly");
+  }
+  if (m.snrDb < QUALITY.minSnrDb) {
+    rejections.push(`too noisy (SNR ${m.snrDb.toFixed(0)} dB, need ≥ ${QUALITY.minSnrDb})`);
+  } else if (m.snrDb < QUALITY.goodSnrDb) {
+    warnings.push(`audible background noise (SNR ${m.snrDb.toFixed(0)} dB)`);
+  }
+  if (m.speechLevelDb < QUALITY.minSpeechLevelDb) {
+    rejections.push(`too quiet (${m.speechLevelDb.toFixed(0)} dBFS) — move closer to the mic`);
+  }
+  // Whisper's own silence rule: the segment-level no-speech flag alone is
+  // unreliable for runs of short lines, so it only counts when the words
+  // were also low-confidence.
+  if (clip.noSpeechProb > QUALITY.maxNoSpeechProb && clip.avgLogprob < QUALITY.noSpeechLogprob) {
+    rejections.push("no clear speech detected");
+  }
+  if (clip.avgLogprob < QUALITY.minAvgLogprob) {
+    rejections.push("speech was unclear to the recogniser (mumbled or overlapping)");
+  }
+  if (clip.expectedLineId && !expectedLineRead) {
+    rejections.push(`does not match line ${clip.expectedLineId} — re-record that line`);
+  }
+
