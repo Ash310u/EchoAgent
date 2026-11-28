@@ -355,3 +355,46 @@ def synthesize(torch, model, text, output, settings, seed):
     sf.write(output, samples, model.sr, subtype="PCM_16")
     return {"durationSec": round(len(samples) / float(model.sr), 3), "attempts": attempts}
 
+
+def load_profile(torch, model, conds_path, device, exaggeration):
+    from chatterbox.tts import Conditionals
+
+    model.conds = Conditionals.load(conds_path, map_location="cpu").to(device)
+    ready_conds(torch, model, exaggeration)
+
+
+# --------------------------------------------------------------------------
+# profile
+# --------------------------------------------------------------------------
+
+
+REFERENCE_MAX_SEC = 10.0
+
+
+def run_profile(config, device):
+    torch, model = load_engine(device)
+    settings = config["settings"]
+
+    log("building conditioning from the reference clip")
+    # The engine conditions on the first 10 s; trimming first keeps memory low.
+    reference, sample_rate = load_mono(config["reference"])
+    trimmed = config["reference"] + ".trimmed.wav"
+    sf.write(trimmed, reference[: int(REFERENCE_MAX_SEC * sample_rate)], sample_rate, subtype="PCM_16")
+    with torch.inference_mode():
+        model.prepare_conditionals(trimmed, exaggeration=settings["exaggeration"])
+    os.remove(trimmed)
+
+    from chatterbox.models.voice_encoder import VoiceEncoder
+
+    embeddings = embed_files(model, config["embeddingClips"])
+    speaker = VoiceEncoder.utt_to_spk_embed(embeddings)
+    consistency = [float(e @ speaker) for e in embeddings]
+    model.conds.t3.speaker_emb = (
+        torch.from_numpy(speaker.astype(np.float32)).unsqueeze(0).to(model.conds.t3.speaker_emb.device)
+    )
+    # Saved in fp32 so the profile loads on any device and precision.
+    model.conds.save(config["condsOut"])
+    np.save(config["speakerOut"], speaker)
+    log(f"speaker embedding averaged over {len(embeddings)} clips")
+    ready_conds(torch, model, settings["exaggeration"])
+
