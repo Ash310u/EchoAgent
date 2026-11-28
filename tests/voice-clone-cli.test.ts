@@ -36,3 +36,22 @@ describe("voice:clone command line", () => {
     assert.match(out, /Unknown command "frobnicate"/);
   });
 
+  test("guide gives the line ranges and the readiness thresholds from the real script", () => {
+    const { status, out } = cli("guide");
+    assert.equal(status, 0);
+    assert.match(out, /Core\s+L001–L024/);
+    assert.match(out, /minimum: works/);
+    assert.match(out, /recommended \(the whole core\)/);
+  });
+
+  test("commands that need a profile name say so instead of guessing", () => {
+    assert.match(cli("use").out, /Usage:\s+npm run voice:clone -- use <name\|none>/);
+    assert.match(cli("init").out, /Give the profile a name/);
+    assert.match(cli("init", "../escape").out, /not a valid profile name/);
+  });
+
+  test("an unbuilt profile cannot be tested or chosen", () => {
+    assert.match(cli("test", "no-such-profile-xyz").out, /not built yet/);
+    assert.match(cli("use", "no-such-profile-xyz").out, /not built yet/);
+  });
+});
