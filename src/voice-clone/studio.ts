@@ -391,3 +391,50 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
         return;
       }
 
+      const profileParam = url.searchParams.get("profile") ?? "";
+
+      if (url.pathname === "/api/take") {
+        const name = validateProfileName(profileParam);
+        const line = url.searchParams.get("line") ?? "";
+        if (!knownLines.has(line)) {
+          send(res, 400, { ok: false, error: `unknown line ${line}` });
+          return;
+        }
+        const raw = profilePaths(name).raw;
+        fs.mkdirSync(raw, { recursive: true });
+        const existing = fs.readdirSync(raw).filter(file => lineIdFromFilename(file) === line);
+        if (method === "GET") {
+          if (!existing.length) {
+            send(res, 404, { ok: false, error: "no take yet" });
+            return;
+          }
+          const file = path.join(raw, existing[existing.length - 1]);
+          res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream", "Cache-Control": "no-store" });
+          fs.createReadStream(file).pipe(res);
+          return;
+        }
+        if (method === "DELETE") {
+          for (const file of existing) fs.rmSync(path.join(raw, file), { force: true });
+          send(res, 200, { ok: true });
+          return;
+        }
+        if (method === "POST") {
+          const ext = (url.searchParams.get("ext") ?? "webm").toLowerCase();
+          if (!TAKE_EXTENSIONS.has(ext)) {
+            send(res, 400, { ok: false, error: `unsupported format ${ext}` });
+            return;
+          }
+          const target = path.join(raw, `${line}.${ext}`);
+          const size = await saveBody(req, target, MAX_TAKE_BYTES);
+          if (size < 1000) {
+            fs.rmSync(target, { force: true });
+            send(res, 400, { ok: false, error: "the take is empty: check the microphone" });
+            return;
+          }
+          // A retake replaces the earlier take of the same line.
+          for (const file of existing) if (path.join(raw, file) !== target) fs.rmSync(path.join(raw, file), { force: true });
+          send(res, 200, { ok: true, bytes: size });
+          return;
+        }
+      }
+
