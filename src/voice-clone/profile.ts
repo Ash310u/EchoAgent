@@ -228,3 +228,59 @@ export function readActiveProfileName(root = process.cwd()): string | null {
   }
 }
 
+/** `null` returns narration to the built-in Kokoro voice. */
+export function setActiveProfile(name: string | null, root = process.cwd()): void {
+  const file = activeFile(root);
+  if (name === null) {
+    fs.rmSync(file, { force: true });
+    return;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ profile: validateProfileName(name) }, null, 2)}\n`, "utf8");
+}
+
+export type ActiveVoice =
+  | { engine: "kokoro"; source: "default" | "SHOWCASE_VOICE" }
+  | {
+      engine: "clone";
+      source: "SHOWCASE_VOICE" | "voices/active.json";
+      name: string;
+      manifest: VoiceManifest;
+      settings: VoiceSettings;
+      conds: string;
+    };
+
+/**
+ * Which voice narrates this run. `SHOWCASE_VOICE` wins (`kokoro` or a profile
+ * name), then `voices/active.json`, then Kokoro. A profile that was asked for
+ * but is not built is an error, never a silent fallback: a video narrated by
+ * the wrong voice is worse than a run that stops and says why.
+ */
+export function resolveActiveVoice(
+  root = process.cwd(),
+  env: NodeJS.ProcessEnv = process.env
+): ActiveVoice {
+  const fromEnv = env.SHOWCASE_VOICE?.trim();
+  if (fromEnv && fromEnv.toLowerCase() === "kokoro") return { engine: "kokoro", source: "SHOWCASE_VOICE" };
+  const name = fromEnv || readActiveProfileName(root);
+  if (!name) return { engine: "kokoro", source: "default" };
+  const source = fromEnv ? "SHOWCASE_VOICE" : "voices/active.json";
+  const paths = profilePaths(name, root);
+  const manifest = readManifest(name, root);
+  if (!manifest || !fs.existsSync(paths.conds)) {
+    throw new Error(
+      `Voice profile "${name}" (from ${source}) is not built.\n` +
+        `Build it with:  npm run voice:clone -- build ${name}\n` +
+        `or clear the default voice with:  npm run voice:clone -- use none`
+    );
+  }
+  return {
+    engine: "clone",
+    source,
+    name,
+    manifest,
+    settings: { ...manifest.settings, ...readSettingsOverride(name, root) },
+    conds: paths.conds,
+  };
+}
+
