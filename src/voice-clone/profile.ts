@@ -189,3 +189,42 @@ export function readSettings(name: string, root = process.cwd()): VoiceSettings 
   }
 }
 
+export type ProfileListing = { name: string; built: boolean; active: boolean; manifest: VoiceManifest | null; recordings: number };
+
+export function listProfiles(root = process.cwd()): ProfileListing[] {
+  const dir = voicesRoot(root);
+  if (!fs.existsSync(dir)) return [];
+  const active = readActiveProfileName(root);
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^[a-z0-9][a-z0-9_-]{0,39}$/i.test(entry.name))
+    .map(entry => {
+      const manifest = readManifest(entry.name, root);
+      return {
+        name: entry.name,
+        built: manifest !== null && fs.existsSync(profilePaths(entry.name, root).conds),
+        active: active === entry.name,
+        manifest,
+        recordings: listRecordings(entry.name, root).length,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/* ------------------------------------------------------------------ */
+/* Active voice                                                        */
+/* ------------------------------------------------------------------ */
+
+function activeFile(root: string): string {
+  return path.join(voicesRoot(root), "active.json");
+}
+
+export function readActiveProfileName(root = process.cwd()): string | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(activeFile(root), "utf8")) as { profile?: unknown };
+    return typeof parsed.profile === "string" && parsed.profile ? parsed.profile : null;
+  } catch {
+    return null;
+  }
+}
+
