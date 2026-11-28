@@ -216,3 +216,38 @@ npm run voice:clone -- use none      # clear the default
 npm run voice:clone -- list          # ▶ marks the default
 ```
 
+**From other apps:** the default profile is stored in `voices/active.json`
+(`{"profile": "ashu"}`), and each built profile keeps everything an engine
+needs in `voices/<name>/profile/` (`conds.pt`, `voice.json`). Apps that
+understand this layout, such as GitHub Showcase, can narrate with your
+voice. `SHOWCASE_VOICE=<name>` overrides the default for one run. A profile
+that is selected but not built is an error with the exact command to fix it,
+never a silent fallback to another voice.
+
+### Tuning the delivery: `voices/<name>/settings.json`
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `exaggeration` | `0.5` | energy / expressiveness, 0.25 (flat) … 1.0 (dramatic) |
+| `cfgWeight` | `0.5` | how closely pacing follows your reference; lower is faster and looser |
+| `temperature` | `0.8` | lower is steadier, higher is livelier |
+| `seed` | `1234` | fixed so the same sentence always sounds the same |
+
+Edits apply on the next run. Rebuild if you change `exaggeration` a lot, so
+the self-test reflects it.
+
+## 6. Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SHOWCASE_VOICE` | (unset) | a profile name for this run (`kokoro` = none); overrides `voices/active.json` |
+| `VOICE_DEVICE` | `auto` | `cuda`, `mps` or `cpu` |
+| `VOICE_PRECISION` | (bf16 on capable GPUs) | `fp32` disables the bfloat16 transformer |
+| `VOICE_PYTHON` | `.venv-voice` | interpreter with the engine installed |
+| `VOICE_WHISPER_MODEL` | `small.en` | recogniser used by the build (`base.en` is faster, `medium.en` stricter) |
+| `VOICE_STUDIO_PORT` | `5190` | first port tried by Voice Studio |
+| `VOICE_READY_TIMEOUT_MS` | `1200000` | how long to wait for the engine to load (first run downloads weights) |
+| `VOICE_REQUEST_TIMEOUT_MS` | `300000` | per-line synthesis timeout |
+
+## 7. Troubleshooting
+
