@@ -168,3 +168,44 @@ export async function analyzeRecordings(
     }
   );
 
+  const clips = evaluateClips(raw, lines);
+  const readiness = assessReadiness(clips, lines);
+  fs.writeFileSync(
+    path.join(paths.work, "analysis.json"),
+    `${JSON.stringify({ readiness, clips }, null, 2)}\n`,
+    "utf8"
+  );
+  log(
+    `  ${clips.length} clip(s): ${clips.filter(clip => clip.verdict.usable).length} usable, ` +
+      `${(readiness.usableSec / 60).toFixed(1)} min clean speech`
+  );
+  return { lines, clips, readiness, files: recordings.length };
+}
+
+async function assembleReference(
+  references: EvaluatedClip[],
+  referenceDir: string,
+  output: string
+): Promise<number> {
+  fs.rmSync(referenceDir, { recursive: true, force: true });
+  fs.mkdirSync(referenceDir, { recursive: true });
+  const copies = references.map((clip, index) => {
+    const target = path.join(referenceDir, `ref-${String(index + 1).padStart(2, "0")}.wav`);
+    fs.copyFileSync(clip.clipFile, target);
+    return target;
+  });
+  // Short gaps between clips, light high-pass for rumble, one loudness level.
+  const inputs = copies.flatMap(file => ["-i", file]);
+  const pads = copies.map((_file, index) => `[${index}:a]apad=pad_dur=0.3[a${index}]`).join(";");
+  const chain = copies.map((_file, index) => `[a${index}]`).join("");
+  await run("ffmpeg", [
+    "-hide_banner", "-loglevel", "error", "-y",
+    ...inputs,
+    "-filter_complex",
+    `${pads};${chain}concat=n=${copies.length}:v=0:a=1,highpass=f=60,loudnorm=I=-20:TP=-2:LRA=11[out]`,
+    "-map", "[out]", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le",
+    output,
+  ]);
+  return references.reduce((sum, clip) => sum + clip.durationSec, 0);
+}
+
