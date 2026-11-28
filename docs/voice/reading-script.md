@@ -74,3 +74,26 @@ L016 | Wait, it does all of that for free? No sign up, no credit card, and no ca
 L017 | This is huge. It replaces an expensive service that most teams pay for every single month.
 L018 | And here's the part that surprised me the most, because it's genuinely clever.
 
+### Calm and closing
+
+L019 | Here's how it works. You give it a link, it reads the page, and it pulls out what matters.
+L020 | Under the hood, it watches your files and updates instantly whenever you save a change.
+L021 | It's simple enough for beginners, but powerful enough for experienced engineers.
+L022 | If you build anything on the web, this one belongs in your toolbox.
+L023 | I'll leave the link in the description, so you can try it yourself this weekend.
+L024 | Follow for a new open source discovery every day, and I'll see you in the next one.
+
+---
+
+## Extras (optional)
+
+Read each paragraph in one go, the way you would narrate a real video.
+
+L201 | Today's repository is a command line tool that turns any website into clean, structured data. You give it a link, it opens the page in a real browser, and hands you a tidy JSON file.
+L202 | Now let's talk about speed. The project is written in Rust, and it shows. It processes hundreds of pages in parallel and barely touches your CPU while it does it.
+L203 | This next project is a personal finance dashboard that you host yourself. It sorts every transaction into a category and shows you exactly where your money goes each month.
+L204 | If you work in cybersecurity, bookmark this one. It scans your network, finds outdated software, and explains every risk in plain English, step by step.
+L205 | Let's look at an AI project that's been blowing up on GitHub. It reads your codebase, understands how everything connects, and answers questions about it in seconds.
+L206 | I tried it with a simple prompt, a cozy cabin in the snow at night, and the result was honestly beautiful. Soft lights in the windows, and smoke from the chimney.
+L207 | Let's be honest about the downsides too. It's still young, and some features are experimental. But the pace of development is incredible.
+L208 | That's the project. It's fast, it's free, and it solves a real problem. Star the repository if you like it, and tell me in the comments what you built.
