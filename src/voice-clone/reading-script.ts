@@ -72,3 +72,23 @@ export type ScriptSummary = {
   minutes: number;
 };
 
+/** Per-part line/word counts and an estimated reading time. */
+export function summarizeScript(lines: ScriptLine[]): ScriptSummary[] {
+  const parts: ScriptPart[] = ["consent", "core", "narration"];
+  return parts.map(part => {
+    const subset = lines.filter(line => line.part === part);
+    const words = subset.reduce((sum, line) => sum + line.words, 0);
+    return {
+      part,
+      lines: subset.length,
+      words,
+      minutes: Math.round((words / WORDS_PER_MINUTE) * 10) / 10,
+    };
+  });
+}
+
+/** `L042.webm` / `l042-take2.wav` → `L042`; anything else → null. */
+export function lineIdFromFilename(file: string): string | null {
+  const match = /^(l\d{3})(?:[-_.\s]|$)/i.exec(path.basename(file));
+  return match ? match[1].toUpperCase() : null;
+}
