@@ -202,3 +202,38 @@
     </div>
   </section>
 
+  <!-- 3. Try ------------------------------------------------------------>
+  <section class="card" id="step-try">
+    <h2><span class="num">3</span> Try your voice</h2>
+    <div class="body">
+      <textarea id="text" placeholder="Type anything, for example: This open source tool has forty thousand stars on GitHub, and you can try it for free today."></textarea>
+      <div class="row spread" style="margin-top:10px">
+        <div class="row">
+          <div class="slider">Energy <input id="energy" type="range" min="0.25" max="1" step="0.05"><span id="energy-v"></span></div>
+          <div class="slider">Pace <input id="pace" type="range" min="0.2" max="0.8" step="0.05"><span id="pace-v"></span></div>
+          <button id="save-settings" class="small">Save as default</button>
+        </div>
+        <div class="row"><small id="chars"></small><button id="speak" class="primary big">🔊 Speak</button></div>
+      </div>
+      <div id="speak-status" class="warning"></div>
+      <div id="speak-result" class="hidden linebox">
+        <audio id="speak-audio" controls style="width:100%"></audio>
+        <div class="row spread" style="margin-top:6px"><small id="speak-info"></small><a id="speak-download" style="color:var(--accent)">⬇ Download WAV</a></div>
+      </div>
+      <details style="margin-top:10px"><summary class="dim">Recent outputs</summary><table id="outputs"></table></details>
+    </div>
+  </section>
+
+  <!-- 4. Use ------------------------------------------------------------>
+  <section class="card" id="step-use">
+    <h2><span class="num">4</span> Make it your default voice</h2>
+    <div class="body">
+      <p id="use-text" class="dim" style="margin:8px 0 12px"></p>
+      <div class="row">
+        <button id="use" class="go">✔ Make this my default voice</button>
+        <button id="use-kokoro">Clear the default voice</button>
+      </div>
+    </div>
+  </section>
+</main>
+
