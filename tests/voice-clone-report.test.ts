@@ -52,3 +52,45 @@ function clip(id: string, usable: boolean, text: string): EvaluatedClip {
   };
 }
 
+function manifest(): VoiceManifest {
+  const paths = profilePaths("ashu", root);
+  return {
+    schema: MANIFEST_SCHEMA,
+    name: "ashu",
+    engine: "chatterbox",
+    createdAt: "2026-11-28T00:00:00.000Z",
+    updatedAt: "2026-11-28T00:00:00.000Z",
+    device: "cuda",
+    settings: { ...DEFAULT_SETTINGS },
+    recordings: { files: 1, clips: 2, usableClips: 1 },
+    readiness: READY,
+    reference: { clips: ["c1"], durationSec: 10 },
+    embedding: { clips: 1, recordingConsistency: 0.8 },
+    selftest: {
+      similarity: 0.88,
+      grade: "strong",
+      samples: [{ text: "Hello <world>", file: path.join(paths.selftest, "selftest-01.wav"), similarity: 0.88, durationSec: 3, generateSec: 2, attempts: 1 }],
+    },
+  };
+}
+
+describe("build report", () => {
+  test("escapes every HTML-significant character", () => {
+    assert.equal(escapeHtml(`<b>"x"&'`), "&lt;b&gt;&quot;x&quot;&amp;&#39;");
+  });
+
+  test("an unbuilt report shows the readiness badge and the advice", () => {
+    const html = renderReport({ name: "ashu", root, manifest: null, readiness: READY, clips: [] });
+    assert.match(html, /Recommended quality/);
+    assert.match(html, /\(not built\)/);
+    assert.match(html, /record these next\): L024/);
+  });
+
+  test("a built report lists the self-test with escaped text and relative audio paths", () => {
+    const html = renderReport({ name: "ashu", root, manifest: manifest(), readiness: READY, clips: [] });
+    assert.match(html, /Hello &lt;world&gt;/);
+    assert.match(html, /src="selftest\/selftest-01\.wav"/);
+    assert.match(html, /src="reference\.wav"/);
+    assert.doesNotMatch(html, new RegExp(root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  });
+
