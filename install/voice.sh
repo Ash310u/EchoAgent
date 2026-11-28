@@ -40,3 +40,29 @@ else
 fi
 VPY=.venv-voice/bin/python
 
+# ---- 2. packages -------------------------------------------------------------
+echo "Installing PyTorch, Chatterbox and faster-whisper (several GB the first time)…"
+if command -v uv >/dev/null 2>&1; then
+  INSTALL=(uv pip install --python "$VPY")
+else
+  "$VPY" -m pip install --upgrade pip --quiet
+  INSTALL=("$VPY" -m pip install)
+fi
+# Build helpers first: some engine dependencies need numpy at build time.
+"${INSTALL[@]}" "setuptools<81" wheel cython "numpy>=1.24,<1.27"
+"${INSTALL[@]}" -r requirements-voice.txt
+
+"$VPY" -c "import chatterbox, faster_whisper, torch; print('engine imports OK, torch', torch.__version__, '· CUDA' if torch.cuda.is_available() else '· CPU only')"
+
+# ---- 3. weights ---------------------------------------------------------------
+if [ "${SKIP_MODELS:-0}" = "1" ]; then
+  echo "SKIP_MODELS=1: weights will download on the first build instead."
+else
+  echo "Downloading the engine and recogniser weights (~3 GB, one time)…"
+  "$VPY" tools/python/voice_clone.py warmup
+fi
+
+echo
+echo "Voice engine ready:  .venv-voice"
+echo "Next:  npm run voice:clone -- check"
+echo "       npm run voice:clone -- init <your-name>"
