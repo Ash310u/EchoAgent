@@ -180,3 +180,39 @@ What the build does:
 bars, what to do next, the self-test with audio players, the reference voice,
 and every clip with its verdict.
 
+### Quality: what the similarity score means
+
+The score is the cosine similarity between speaker embeddings of the
+generated speech and of your recordings, measured with the engine's own voice
+encoder. Calibration on this project's test speakers (each reading only the
+3-minute core, or less):
+
+| Comparison | Similarity |
+| --- | --- |
+| clone vs. its own speaker | 0.91 – 0.92 |
+| clone vs. a different speaker | 0.60 – 0.63 |
+| engine's default voice vs. either speaker | 0.55 – 0.60 |
+
+Grades: **strong** ≥ 0.85 · **good** ≥ 0.75 · **weak** ≥ 0.65 · **poor**
+below that. A real microphone recording usually scores a little lower than
+studio-clean audio. "Good" is fine for everyday use; "weak" or "poor" means record
+more clean speech (or in a quieter room) and rebuild.
+
+## 5. Using your voice
+
+**In Voice Studio:** step 3, *Try your voice*, speaks any text up to 5,000
+characters. Long text is split into sentence-sized pieces, spoken one by one
+and joined with natural pauses into one WAV you can play or download. The
+engine loads once (~15 s) and then generates faster than real time on a GPU.
+Speech text passes through pronunciation rules first (versions such as
+"v1.2.0", acronyms such as "LLM", units, dates).
+
+**From the command line:**
+
+```bash
+npm run voice:clone -- test ashu "Any sentence you like" --play
+npm run voice:clone -- use ashu      # make ashu the default voice
+npm run voice:clone -- use none      # clear the default
+npm run voice:clone -- list          # ▶ marks the default
+```
+
