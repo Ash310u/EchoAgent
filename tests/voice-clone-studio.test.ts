@@ -118,3 +118,38 @@ describe("studio HTTP API", () => {
     assert.equal(body.profile.built, false);
   });
 
+  test("a take is saved, replayed and replaced by a retake", async () => {
+    const take = (ext: string, bytes: number) =>
+      fetch(`${base}/api/take?profile=tester&line=L000&ext=${ext}`, { method: "POST", body: new Uint8Array(bytes).fill(7) });
+    assert.equal((await take("webm", 4000)).status, 200);
+    assert.equal((await take("ogg", 5000)).status, 200);
+    const raw = fs.readdirSync(path.join(project, "voices", "tester", "raw"));
+    assert.deepEqual(raw, ["L000.ogg"]);
+    const replay = await fetch(`${base}/api/take?profile=tester&line=L000`);
+    assert.equal((await replay.arrayBuffer()).byteLength, 5000);
+    const { body } = await json("/api/state?profile=tester");
+    assert.deepEqual(body.profile.takes, ["L000"]);
+  });
+
+  test("empty takes, unknown lines and cross-origin writes are refused", async () => {
+    const empty = await fetch(`${base}/api/take?profile=tester&line=L001&ext=webm`, { method: "POST", body: new Uint8Array(10) });
+    assert.equal(empty.status, 400);
+    const unknown = await fetch(`${base}/api/take?profile=tester&line=L999&ext=webm`, { method: "POST", body: new Uint8Array(4000) });
+    assert.equal(unknown.status, 400);
+    const foreign = await fetch(`${base}/api/take?profile=tester&line=L001&ext=webm`, {
+      method: "POST",
+      headers: { Origin: "https://evil.example" },
+      body: new Uint8Array(4000),
+    });
+    assert.equal(foreign.status, 403);
+  });
+
+  test("uploads must be audio and get a safe name", async () => {
+    const text = await fetch(`${base}/api/upload?profile=tester&file=notes.txt`, { method: "POST", body: "hello" });
+    assert.equal(text.status, 400);
+    const audio = await fetch(`${base}/api/upload?profile=tester&file=${encodeURIComponent("my take.wav")}`, { method: "POST", body: new Uint8Array(3000) });
+    assert.equal(audio.status, 200);
+    const { body } = await json("/api/state?profile=tester");
+    assert.deepEqual(body.profile.uploads.map((upload: { name: string }) => upload.name), ["my_take.wav"]);
+  });
+
