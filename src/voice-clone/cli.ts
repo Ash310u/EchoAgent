@@ -154,3 +154,45 @@ function printReadiness(readiness: BuildBlockedError["readiness"]): void {
   }
 }
 
+async function status(name: string): Promise<void> {
+  const analysis = await analyzeRecordings(validateProfileName(name), message => say(message));
+  printReadiness(analysis.readiness);
+  const rejected = analysis.clips.filter(clip => !clip.verdict.usable);
+  if (rejected.length) {
+    say(`\nRejected clips (${rejected.length}):`);
+    for (const clip of rejected.slice(0, 15)) {
+      say(`  ${path.basename(clip.sourceFile)} @ ${clip.startSec.toFixed(1)}s: ${clip.verdict.rejections.join("; ")}`);
+    }
+    if (rejected.length > 15) say(`  … and ${rejected.length - 15} more (see work/analysis.json)`);
+  }
+  say(analysis.readiness.buildable ? `\nReady:  npm run voice:clone -- build ${name}` : "");
+}
+
+async function build(name: string): Promise<void> {
+  validateProfileName(name);
+  const started = Date.now();
+  try {
+    const manifest = await buildProfile(name, message => say(message));
+    printReadiness(manifest.readiness);
+    say(`\nSelf-test similarity: ${manifest.selftest.similarity.toFixed(3)} (${manifest.selftest.grade})`);
+    for (const sample of manifest.selftest.samples) {
+      say(`  ${sample.similarity.toFixed(3)}  ${rel(sample.file)}`);
+    }
+    if (manifest.selftest.grade === "weak" || manifest.selftest.grade === "poor") {
+      say("  ⚠ The clone does not sound much like the recordings yet. Record more clean speech (see advice above) and rebuild.");
+    }
+    say(`\nBuilt in ${((Date.now() - started) / 1000).toFixed(0)}s → ${rel(profilePaths(name).profile)}/`);
+    say(`Report: ${rel(profilePaths(name).report)}   (open it in a browser to listen)`);
+    say(`\nNext:  npm run voice:clone -- test ${name} "Your sentence here"`);
+    say(`       npm run voice:clone -- use ${name}`);
+  } catch (error) {
+    if (error instanceof BuildBlockedError) {
+      printReadiness(error.readiness);
+      say(`\nNot built. Report: ${rel(error.reportPath)}`);
+      process.exitCode = 2;
+      return;
+    }
+    throw error;
+  }
+}
+
