@@ -77,3 +77,38 @@ export class CloneVoiceEngine {
   private configFile: string | null = null;
   device = "unknown";
 
+  constructor(
+    readonly profileName: string,
+    private readonly conds: string,
+    private readonly settings: VoiceSettings,
+    private readonly root = process.cwd(),
+    /** Test seam: run this command instead of the Python worker. */
+    private readonly command?: { command: string; args: string[] }
+  ) {}
+
+  start(): Promise<{ device: string }> {
+    if (this.ready) return this.ready;
+    const python = this.command ? null : resolveVoicePython(this.root);
+    this.configFile = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "voice-engine-")),
+      "serve.json"
+    );
+    fs.writeFileSync(this.configFile, JSON.stringify({ conds: this.conds, settings: this.settings }), "utf8");
+
+    const child = spawn(
+      this.command?.command ?? python!.command,
+      this.command
+        ? [...this.command.args, this.configFile]
+        : [...python!.baseArgs, toolboxScript(this.root), "serve", "--config", this.configFile],
+      { windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: "1" } }
+    );
+    this.child = child;
+    const killOnExit = () => child.kill();
+    process.once("exit", killOnExit);
+
+    this.ready = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new VoiceEngineError(`Voice engine did not start within ${READY_TIMEOUT_MS / 1000}s.${this.tail()}`));
+        child.kill();
+      }, READY_TIMEOUT_MS);
+
