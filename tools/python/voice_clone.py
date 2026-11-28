@@ -505,3 +505,40 @@ def cmd_serve(args):
         except Exception as error:  # noqa: BLE001
             emit({"id": request.get("id"), "ok": False, "error": f"{type(error).__name__}: {error}"})
 
+
+# --------------------------------------------------------------------------
+# warmup
+# --------------------------------------------------------------------------
+
+
+def cmd_warmup(args):
+    device = resolve_device(args.device)
+    load_engine(device)
+    from faster_whisper import WhisperModel
+
+    WhisperModel(args.whisper_model, device="cpu", compute_type="int8")
+    emit({"done": True, "device": device})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--device", default=os.environ.get("VOICE_DEVICE", "auto"))
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    analyze = sub.add_parser("analyze")
+    analyze.add_argument("--inputs", required=True)
+    analyze.add_argument("--clips-dir", required=True)
+    analyze.add_argument("--whisper-model", default="small.en")
+
+    profile = sub.add_parser("profile")
+    profile.add_argument("--config", required=True)
+
+    serve = sub.add_parser("serve")
+    serve.add_argument("--config", required=True)
+
+    warmup = sub.add_parser("warmup")
+    warmup.add_argument("--whisper-model", default="small.en")
+
+    args = parser.parse_args()
+    {"analyze": cmd_analyze, "profile": cmd_profile, "serve": cmd_serve, "warmup": cmd_warmup}[args.command](args)
+
