@@ -137,3 +137,41 @@ function speakCommands(text: string): string {
     );
 }
 
+/**
+ * Remove duplicate consecutive words or acronyms caused by symbols, punctuation,
+ * or Markdown cleaning (e.g. "API API", "version version", "admin admin").
+ */
+export function deduplicateSpokenWords(text: string): string {
+  // Deduplicate spelled out acronyms like 'A P I A P I'
+  let result = text.replace(/\b([A-Z](?:\s+[A-Z])+)\s+\1\b/g, "$1");
+  // Deduplicate spelled out acronym followed/preceded by word e.g. 'A P I api' or 'api A P I'
+  result = result.replace(/\b([A-Z](?:\s+[A-Z])+)\s+([a-zA-Z]+)\b/g, (m, acronym, word) => {
+    if (acronym.replace(/\s+/g, "").toLowerCase() === word.toLowerCase()) return acronym;
+    return m;
+  });
+  result = result.replace(/\b([a-zA-Z]+)\s+([A-Z](?:\s+[A-Z])+)\b/g, (m, word, acronym) => {
+    if (word.toLowerCase() === acronym.replace(/\s+/g, "").toLowerCase()) return acronym;
+    return m;
+  });
+  // Deduplicate identical words (case-insensitive) e.g. 'version version', 'admin admin', 'the the'
+  // Preserving "plus plus" for C plus plus
+  result = result.replace(/\b([a-zA-Z]{2,})\s+\1\b/gi, (m, word) => {
+    if (word.toLowerCase() === "plus") return m;
+    return word;
+  });
+  return result;
+}
+
+/**
+ * Clean and normalise authored narration for Kokoro. Caption text must be
+ * produced separately and never passed through this function.
+ */
+export function prepareTtsText(input: string): string {
+  let text = input;
+  // Emoji and pictographs are not speakable; drop them before any other work.
+  text = text.replace(/\p{Emoji_Presentation}|\p{Extended_Pictographic}/gu, " ");
+
+  // Exotic dashes (non-breaking hyphen, en/em/minus, figure dash) confuse both
+  // the synthesizer and the aligner — normalise all of them to ASCII "-" first.
+  text = text.replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, "-");
+
