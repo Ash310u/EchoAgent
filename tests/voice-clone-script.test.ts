@@ -35,3 +35,24 @@ describe("reading script", () => {
     assert.deepEqual(lines.map(line => line.part), ["consent", "core", "narration"]);
   });
 
+  test("headings become the section of the lines below them", () => {
+    const lines = parseReadingScript("## Consent\nL000 | a\n### Every sound\nL001 | b");
+    assert.deepEqual(lines.map(line => line.section), ["Consent", "Every sound"]);
+  });
+
+  test("duplicate ids and a missing consent line are errors", () => {
+    assert.throws(() => parseReadingScript("L000 | a\nL001 | b\nL001 | c"), /duplicate/);
+    assert.throws(() => parseReadingScript("L001 | b"), /consent/);
+  });
+
+  test("words are counted without punctuation-only tokens", () => {
+    assert.equal(countWords("Wait — it's free? Yes, 100%."), 5);
+  });
+
+  test("line ids are recognised in recorder and hand-named filenames", () => {
+    assert.equal(lineIdFromFilename("L042.webm"), "L042");
+    assert.equal(lineIdFromFilename("/x/raw/l007-take2.wav"), "L007");
+    assert.equal(lineIdFromFilename("my-long-reading.mp3"), null);
+    assert.equal(lineIdFromFilename("L0420.wav"), null);
+  });
+});
