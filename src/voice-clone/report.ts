@@ -88,3 +88,36 @@ ${manifest.selftest.samples
     })
     .join("\n");
 
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Voice profile: ${escapeHtml(name)}</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;max-width:1200px;margin:2rem auto;padding:0 1rem;color:#222}
+h1{margin-bottom:.2rem}.badge{display:inline-block;padding:.3rem .8rem;border-radius:999px;color:#fff;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1rem 0}
+.card{border:1px solid #ddd;border-radius:10px;padding:.8rem 1rem}.card b{font-size:1.4rem;display:block}
+.bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin-top:.4rem}.bar span{display:block;height:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #eee;padding:.35rem;text-align:left;vertical-align:top}
+.tag{padding:.1rem .45rem;border-radius:4px;font-size:12px;color:#fff}.ok{background:#1e8449}.ref{background:#2471a3}.bad{background:#c0392b}
+.heard{max-width:320px;color:#555}audio{height:28px;width:220px}
+</style></head><body>
+<h1>Voice profile: ${escapeHtml(name)}</h1>
+<p><span class="badge" style="background:${color}">${LEVEL_LABEL[readiness.level]}</span>
+${manifest ? ` built ${escapeHtml(manifest.updatedAt)} on ${escapeHtml(manifest.device)}` : " (not built)"}</p>
+<div class="grid">
+<div class="card">Clean speech<b>${minutes.toFixed(1)} min</b>${bar(readiness.usableSec, READINESS.excellentSec, color)}
+<small>minimum ${READINESS.minimumSec / 60} · recommended ${READINESS.recommendedSec / 60} · excellent ${READINESS.excellentSec / 60}</small></div>
+<div class="card">Core lines<b>${Math.round(readiness.coreCoverage * 100)}%</b>${bar(readiness.coreCoverage, 1, color)}</div>
+<div class="card">Extras (optional)<b>${Math.round(readiness.narrationCoverage * 100)}%</b>${bar(readiness.narrationCoverage, 1, color)}</div>
+<div class="card">Consent line<b>${readiness.consent ? "✔ recorded" : "✘ missing"}</b></div>
+</div>
+<h2>What to do next</h2>
+${advice}
+${selftest}
+<h2>Every clip (${clips.length})</h2>
+<table><tr><th></th><th>Source</th><th>Length</th><th>SNR</th><th>Score</th><th>Lines</th><th>Heard</th><th>Notes</th><th>Listen</th></tr>
+${rows}
+</table>
+</body></html>
+`;
+}
