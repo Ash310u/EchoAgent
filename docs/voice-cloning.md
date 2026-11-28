@@ -251,3 +251,39 @@ the self-test reflects it.
 
 ## 7. Troubleshooting
 
+| Symptom | Fix |
+| --- | --- |
+| `The voice-cloning engine is not installed` | `npm run voice:setup` |
+| "GPU ran out of memory … continuing on the CPU" | Close GPU-heavy apps (games, local AI tools) or accept the CPU speed. `VOICE_DEVICE=cpu` skips the GPU attempt. |
+| Many clips "too noisy" | Quieter room; mic closer; turn off fans. Check with `status` before recording everything. |
+| "distorted: the input is clipping" | Lower the microphone input level in your OS sound settings. |
+| "does not match line L0xx" | That take reads a different line (or is empty): re-record it. |
+| Similarity "weak"/"poor" | Record more clean speech, at a consistent distance, then `build` again. |
+| The voice is too flat or too excited | Move **Energy** in Voice Studio (or `exaggeration` in `settings.json`), then **Save as default**. |
+| Sounds rushed or drawn out | Move **Pace** (or `cfgWeight`; lower = faster). |
+| Voice Studio page stops responding during a build | The build fills the GPU, which the browser also uses to draw. Wait for the build to finish and reload the page; the build itself keeps running. |
+
+## 8. Files
+
+```
+docs/voice/reading-script.md     the text to read (source of truth)
+src/voice-clone/
+  studio.ts         Voice Studio server (127.0.0.1): record, upload, build jobs, speak, default
+  cli.ts            npm run voice:clone (all commands)
+  reading-script.ts script parser, time estimates, filename → line id
+  analysis.ts       matching, quality gates, selection, readiness (pure, tested)
+  build.ts          the build pipeline
+  engine.ts         long-lived synthesis worker client
+  profile.ts        profile store, settings, default voice resolution
+  speak.ts          speak any text: split, synthesize, join
+  report.ts         report.html
+src/audio.ts                     ffprobe measurement and ffmpeg joining
+src/tts-text.ts, pronunciation.ts  speech normalisation (versions, acronyms, units)
+src/python.ts                    finds the .venv-voice interpreter
+tools/python/voice_clone.py      engine side: analyze, profile, serve, warmup
+tools/voice/studio.html          Voice Studio page
+install/voice.{sh,command,bat}   engine installers;  requirements-voice.txt
+voices/                          your profiles (gitignored, never committed)
+tests/                           unit, CLI and live Studio HTTP tests (the engine
+                                 test skips when .venv-voice is missing)
+```
