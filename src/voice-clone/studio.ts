@@ -115,3 +115,67 @@ async function readJson(req: http.IncomingMessage): Promise<Record<string, unkno
   return text ? (JSON.parse(text) as Record<string, unknown>) : {};
 }
 
+/** Stream a request body to disk, enforcing a size limit. */
+async function saveBody(req: http.IncomingMessage, target: string, limit: number): Promise<number> {
+  const temp = `${target}.part`;
+  let size = 0;
+  try {
+    await pipeline(
+      req,
+      async function* (source) {
+        for await (const chunk of source) {
+          size += (chunk as Buffer).length;
+          if (size > limit) throw new Error(`file too large (limit ${Math.round(limit / 1024 / 1024)} MB)`);
+          yield chunk;
+        }
+      },
+      fs.createWriteStream(temp)
+    );
+    fs.renameSync(temp, target);
+    return size;
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Environment check (cached)                                          */
+/* ------------------------------------------------------------------ */
+
+type EngineStatus = { ready: boolean; detail: string; gpu: string | null; checking: boolean };
+let engineStatus: EngineStatus = { ready: false, detail: "checking…", gpu: null, checking: true };
+
+function checkEngine(): void {
+  let python: string;
+  try {
+    python = resolveVoicePython().command;
+  } catch {
+    engineStatus = {
+      ready: false,
+      detail: "The voice engine is not installed. Run install/voice.sh (Linux/macOS) or install\\voice.bat (Windows) once.",
+      gpu: null,
+      checking: false,
+    };
+    return;
+  }
+  const child = spawn(python, [
+    "-c",
+    "import torch;print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else '')",
+  ], { windowsHide: true });
+  let out = "";
+  child.stdout.on("data", chunk => (out += chunk));
+  child.on("close", () => {
+    const gpu = out.trim().split("\n").pop() || null;
+    engineStatus = {
+      ready: true,
+      detail: gpu ? `GPU: ${gpu}` : "CPU only (works, slower)",
+      gpu,
+      checking: false,
+    };
+  });
+  child.on("error", () => {
+    engineStatus = { ready: true, detail: "engine installed", gpu: null, checking: false };
+  });
+}
+
