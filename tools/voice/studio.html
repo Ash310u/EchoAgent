@@ -151,3 +151,54 @@
         <div class="grid" id="grid"></div>
       </div>
 
+      <div id="pane-up" class="hidden">
+        <p class="dim" style="margin-top:0">Recorded on your phone or another app? Read the consent line and the core lines
+          (<a href="#" id="show-script" style="color:var(--accent)">show the text</a>) in one take, then add the file here.
+          Any of wav, mp3, m4a, ogg, webm, flac works. One long take is fine; the build splits it by itself.</p>
+        <div id="drop" class="drop">Drop audio files here, or <button id="pick" class="small primary">choose files</button>
+          <input id="file" type="file" accept="audio/*,video/*" multiple class="hidden"></div>
+        <div id="upload-status" class="warning"></div>
+        <pre id="script-text" class="log hidden" style="height:260px"></pre>
+        <table id="uploads"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Build ------------------------------------------------------------>
+  <section class="card" id="step-build">
+    <div class="row spread">
+      <h2><span class="num">2</span> Build your voice</h2>
+      <span id="build-chip" class="chip"></span>
+    </div>
+    <div class="body">
+      <p class="dim" style="margin:8px 0 0">Checks every take, keeps the clean ones, learns your voice and tests it on sentences you never read.
+        About 1 minute with a GPU, or a few minutes without one.</p>
+      <div class="row" style="margin-top:12px">
+        <button id="build" class="go big">🔨 Build my voice</button>
+        <button id="check">Check recordings only</button>
+        <span id="build-status" class="dim"></span>
+      </div>
+      <div id="readiness" class="hidden">
+        <div class="cards3">
+          <div class="mini">Readiness<b id="r-level"></b></div>
+          <div class="mini">Clean speech<b id="r-min"></b></div>
+          <div class="mini">Core lines<b id="r-core"></b></div>
+          <div class="mini">Consent<b id="r-consent"></b></div>
+        </div>
+        <ul id="r-advice" class="advice"></ul>
+      </div>
+      <div id="result" class="hidden">
+        <div class="cards3">
+          <div class="mini">Sounds like you<b id="s-sim"></b><small id="s-grade"></small></div>
+          <div class="mini">Built<b id="s-when" style="font-size:15px"></b><small id="s-device"></small></div>
+        </div>
+        <table id="selftest"></table>
+        <div class="row" style="margin-top:8px"><a id="report" target="_blank" style="color:var(--accent)">Open the full report ↗</a></div>
+      </div>
+      <details style="margin-top:10px" id="log-box">
+        <summary class="dim">Build log</summary>
+        <div id="log" class="log"></div>
+      </details>
+    </div>
+  </section>
+
