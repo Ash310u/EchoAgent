@@ -524,3 +524,41 @@ export type Readiness = {
   advice: string[];
 };
 
+/** `["L001","L002","L003","L007"]` → `"L001–L003, L007"`. */
+export function compressIdRanges(ids: string[]): string {
+  const numbers = [...new Set(ids)]
+    .map(id => Number(id.slice(1)))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  const label = (n: number) => `L${String(n).padStart(3, "0")}`;
+  const ranges: string[] = [];
+  for (let i = 0; i < numbers.length; i += 1) {
+    let j = i;
+    while (j + 1 < numbers.length && numbers[j + 1] === numbers[j] + 1) j += 1;
+    ranges.push(i === j ? label(numbers[i]) : `${label(numbers[i])}–${label(numbers[j])}`);
+    i = j;
+  }
+  return ranges.join(", ");
+}
+
+export function assessReadiness(clips: EvaluatedClip[], lines: ScriptLine[]): Readiness {
+  const usable = clips.filter(clip => clip.verdict.usable);
+  const usableSec = usable.reduce((sum, clip) => sum + clip.durationSec, 0);
+  const rejectedSec = clips
+    .filter(clip => !clip.verdict.usable)
+    .reduce((sum, clip) => sum + clip.durationSec, 0);
+  // Consent counts from any clip that reads it, clean or not: it is a
+  // statement, not training audio.
+  const consent = (lineRecall(clips, lines).get(CONSENT_LINE_ID) ?? 0) >= QUALITY.lineCoverageRecall;
+  const usableRecall = lineRecall(usable, lines);
+  const covered = new Set(
+    [...usableRecall].filter(([, recall]) => recall >= QUALITY.lineCoverageRecall).map(([id]) => id)
+  );
+  const core = lines.filter(line => line.part === "core");
+  const narration = lines.filter(line => line.part === "narration");
+  const coverage = (subset: ScriptLine[]) =>
+    subset.length === 0 ? 0 : subset.filter(line => covered.has(line.id)).length / subset.length;
+  const coreCoverage = coverage(core);
+  const narrationCoverage = coverage(narration);
+  const missingCoreLines = core.filter(line => !covered.has(line.id)).map(line => line.id);
+
