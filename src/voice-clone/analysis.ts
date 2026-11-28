@@ -602,3 +602,35 @@ export function assessReadiness(clips: EvaluatedClip[], lines: ScriptLine[]): Re
     advice.push(`${distorted} clip(s) were distorted. Lower the microphone input level.`);
   }
 
+  return {
+    level,
+    buildable: level !== "insufficient",
+    consent,
+    usableSec: Math.round(usableSec * 10) / 10,
+    rejectedSec: Math.round(rejectedSec * 10) / 10,
+    coreCoverage: Math.round(coreCoverage * 1000) / 1000,
+    narrationCoverage: Math.round(narrationCoverage * 1000) / 1000,
+    missingCoreLines,
+    advice,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Self-test similarity                                                */
+/* ------------------------------------------------------------------ */
+
+export type SimilarityGrade = "strong" | "good" | "weak" | "poor";
+
+/**
+ * Cosine similarity between the speaker embedding of generated speech and
+ * the profile's own recordings. Thresholds are calibrated against the
+ * engine's voice encoder (see docs/voice-cloning.md §Quality).
+ */
+export const SIMILARITY = { strong: 0.85, good: 0.75, weak: 0.65 } as const;
+
+export function gradeSimilarity(similarity: number): SimilarityGrade {
+  if (similarity >= SIMILARITY.strong) return "strong";
+  if (similarity >= SIMILARITY.good) return "good";
+  if (similarity >= SIMILARITY.weak) return "weak";
+  return "poor";
+}
