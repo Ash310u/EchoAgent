@@ -35,3 +35,45 @@ export type VoiceSettings = {
   seed: number;
 };
 
+export const DEFAULT_SETTINGS: VoiceSettings = {
+  exaggeration: 0.5,
+  cfgWeight: 0.5,
+  temperature: 0.8,
+  seed: 1234,
+};
+
+const SETTING_LIMITS: Record<keyof VoiceSettings, [number, number]> = {
+  exaggeration: [0.25, 2],
+  cfgWeight: [0, 1],
+  temperature: [0.05, 2],
+  seed: [0, 2 ** 31 - 1],
+};
+
+export type SelftestSample = {
+  text: string;
+  file: string;
+  similarity: number;
+  durationSec: number;
+  generateSec: number;
+  attempts: number;
+};
+
+export type VoiceManifest = {
+  schema: number;
+  name: string;
+  engine: string;
+  createdAt: string;
+  updatedAt: string;
+  device: string;
+  settings: VoiceSettings;
+  recordings: { files: number; clips: number; usableClips: number };
+  readiness: Readiness;
+  reference: { clips: string[]; durationSec: number };
+  embedding: { clips: number; recordingConsistency: number };
+  selftest: {
+    similarity: number;
+    grade: SimilarityGrade;
+    samples: SelftestSample[];
+  };
+};
+
