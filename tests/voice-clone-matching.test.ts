@@ -36,3 +36,43 @@ const CLEAN: AudioMetrics = {
   clippingRatio: 0,
 };
 
+let counter = 0;
+function clip(text: string, overrides: Partial<AnalyzedClip> = {}): AnalyzedClip {
+  counter += 1;
+  const durationSec = overrides.durationSec ?? 4;
+  return {
+    id: `c${String(counter).padStart(3, "0")}`,
+    sourceFile: "take.wav",
+    clipFile: `/tmp/c${counter}.wav`,
+    startSec: counter * 10,
+    endSec: counter * 10 + durationSec,
+    durationSec,
+    text,
+    avgLogprob: -0.05,
+    noSpeechProb: 0.05,
+    metrics: { ...CLEAN, durationSec },
+    expectedLineId: null,
+    ...overrides,
+  };
+}
+
+describe("number spelling for matching", () => {
+  test("cardinals, thousands and millions", () => {
+    assert.deepEqual(numberToWords(0), ["zero"]);
+    assert.equal(numberToWords(42).join(" "), "forty two");
+    assert.equal(numberToWords(250).join(" "), "two hundred fifty");
+    assert.equal(numberToWords(10_000).join(" "), "ten thousand");
+    assert.equal(numberToWords(1_000_000).join(" "), "one million");
+  });
+
+  test("digits the recogniser writes become the words the script uses", () => {
+    assert.equal(spellNumbers("Version 2.0"), "Version two point zero");
+    assert.equal(spellNumbers("version 4.7.1"), "version four point seven point one");
+    assert.equal(spellNumbers("March 15th"), "March fifteenth");
+    assert.equal(spellNumbers("released in 2023"), "released in twenty twenty three");
+    assert.equal(spellNumbers("in 2005"), "in two thousand five");
+    assert.equal(spellNumbers("40,000 stars"), "forty thousand stars");
+    assert.equal(spellNumbers("99% covered"), "ninety nine percent covered");
+    assert.equal(spellNumbers("a $5 server"), "a five dollars server");
+  });
+
