@@ -86,3 +86,43 @@ function run(
   });
 }
 
+export async function probeAudio(file: string): Promise<AudioMeasurement> {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v", "error",
+    "-show_entries", "stream=sample_rate,channels,codec_name",
+    "-show_entries", "format=duration",
+    "-of", "json",
+    file,
+  ]);
+  const info = JSON.parse(stdout) as {
+    streams?: { sample_rate?: string; channels?: number; codec_name?: string }[];
+    format?: { duration?: string };
+  };
+  const stream = info.streams?.[0];
+  if (!stream?.sample_rate) {
+    throw new AudioError(`ffprobe could not read an audio stream from ${file}`);
+  }
+  return {
+    file,
+    durationMs: Math.round(Number(info.format?.duration ?? 0) * 1000),
+    sampleRate: Number(stream.sample_rate),
+    channels: stream.channels ?? 1,
+  };
+}
+
+/** Minimal silence, used to join chunks without a hard click. */
+async function silenceWav(ms: number, sampleRate: number, target: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn("ffmpeg", [
+      "-y",
+      "-f", "lavfi",
+      "-i", `anullsrc=r=${sampleRate}:cl=mono`,
+      "-t", String(ms / 1000),
+      "-c:a", "pcm_s16le",
+      target,
+    ], { windowsHide: true });
+    child.on("error", reject);
+    child.on("close", code => (code === 0 ? resolve() : reject(new Error(`ffmpeg silence exit ${code}`))));
+  });
+}
+
