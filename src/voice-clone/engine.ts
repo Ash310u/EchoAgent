@@ -213,3 +213,38 @@ export class CloneVoiceEngine {
     });
   }
 
+  async close(): Promise<void> {
+    const child = this.child;
+    if (!child) return;
+    // While idle the worker is unref'd so it never holds a finished process
+    // open. Waiting for it to exit must hold the process open, or Node sees
+    // nothing left to do and quits mid-await, silently, with exit code 0.
+    this.busy();
+    await new Promise<void>(resolve => {
+      child.once("exit", () => resolve());
+      child.stdin.end(`${JSON.stringify({ shutdown: true })}\n`);
+      setTimeout(() => child.kill(), 5000).unref();
+    });
+  }
+
+  private busy(): void {
+    const child = this.child;
+    if (!child) return;
+    child.ref();
+    (child.stdout as unknown as { ref?: () => void }).ref?.();
+  }
+
+  private idle(): void {
+    const child = this.child;
+    if (!child) return;
+    child.unref();
+    (child.stdout as unknown as { unref?: () => void }).unref?.();
+    (child.stderr as unknown as { unref?: () => void }).unref?.();
+    (child.stdin as unknown as { unref?: () => void }).unref?.();
+  }
+
+  private tail(): string {
+    return this.stderrTail.length ? `\n--- engine log ---\n${this.stderrTail.slice(-12).join("\n")}` : "";
+  }
+}
+
