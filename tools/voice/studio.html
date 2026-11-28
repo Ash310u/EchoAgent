@@ -299,3 +299,61 @@ function render() {
   $("use-kokoro").disabled = !st.narrator;
 }
 
+function setEnabled(id, on) { $(id).classList.toggle("disabled", !on); }
+/** Replace markup only when it changed: polling must not rebuild audio players. */
+function setHtml(el, html) { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; return true; } return false; }
+
+/* ---------------- 1. record ---------------- */
+function lines() { return S.state.script.lines; }
+function recordedMinutes() {
+  return lines().filter(l => S.takes.has(l.id)).reduce((s, l) => s + l.words, 0) / S.state.script.wordsPerMinute;
+}
+function renderRecord() {
+  const all = lines(), t = S.state.thresholds;
+  if (S.index >= all.length) S.index = 0;
+  const line = all[S.index];
+  $("line-id").textContent = line.id;
+  $("line-section").textContent = line.part === "consent" ? "Consent (required)" : line.part === "core" ? `Core · ${line.section}` : "Extras (optional)";
+  $("line-text").textContent = line.text;
+  const done = S.takes.has(line.id);
+  $("line-status").textContent = done ? "✔ recorded" : "not recorded";
+  $("line-status").className = "chip" + (done ? " ok" : "");
+  $("play").disabled = !done;
+  $("prev").disabled = S.index === 0;
+  $("next").disabled = S.index === all.length - 1;
+  const minutes = recordedMinutes();
+  const full = t.excellentMin;
+  $("progress-fill").style.width = Math.min(100, minutes / full * 100) + "%";
+  if (!$("progress").querySelector("i")) for (const m of [t.minimumMin, t.recommendedMin]) {
+    const tick = document.createElement("i"); tick.style.left = (m / full * 100) + "%"; $("progress").appendChild(tick);
+  }
+  $("rec-min").textContent = minutes.toFixed(1);
+  $("rec-target").textContent = t.recommendedMin;
+  $("rec-lines").textContent = S.takes.size;
+  $("rec-total").textContent = all.length;
+  const core = all.filter(l => l.part === "core");
+  $("rec-core").textContent = Math.round(core.filter(l => S.takes.has(l.id)).length / core.length * 100) + "%";
+  $("rec-consent").textContent = S.takes.has("L000") ? "✔" : "✘";
+  const chip = $("readiness-chip");
+  const uploads = S.state.profile.uploads.length;
+  if (uploads && !S.takes.size) { chip.textContent = `${uploads} uploaded file(s): build to check them`; chip.className = "chip"; }
+  else if (!S.takes.has("L000")) { chip.textContent = "Start with the consent line"; chip.className = "chip bad"; }
+  else if (minutes < t.minimumMin) { chip.textContent = `${(t.minimumMin - minutes).toFixed(1)} min to the minimum`; chip.className = "chip bad"; }
+  else if (minutes < t.recommendedMin) { chip.textContent = `Buildable · ${(t.recommendedMin - minutes).toFixed(1)} min to recommended`; chip.className = "chip warn"; }
+  else { chip.textContent = "✔ Enough: build your voice"; chip.className = "chip ok"; }
+  const grid = $("grid");
+  if (grid.children.length !== all.length) {
+    grid.innerHTML = "";
+    all.forEach((l, i) => {
+      const b = document.createElement("button");
+      b.textContent = l.id; b.dataset.id = l.id; b.title = l.text;
+      b.onclick = () => { if (!recording()) { S.index = i; renderRecord(); } };
+      grid.appendChild(b);
+    });
+  }
+  for (const b of grid.children) {
+    b.classList.toggle("done", S.takes.has(b.dataset.id));
+    b.classList.toggle("current", b.dataset.id === line.id);
+  }
+}
+
