@@ -161,3 +161,38 @@ export function spellNumbers(text: string): string {
     .replace(/%/g, " percent");
 }
 
+export function normalizeWords(text: string): string[] {
+  return spellNumbers(text)
+    .toLowerCase()
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/[’']/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(" ")
+    .filter(word => word && word !== "and");
+}
+
+/** Longest common subsequence length of two word lists. */
+export function lcsLength(a: string[], b: string[]): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  let previous = new Array<number>(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = new Array<number>(b.length + 1).fill(0);
+    for (let j = 1; j <= b.length; j += 1) {
+      current[j] =
+        a[i - 1] === b[j - 1]
+          ? previous[j - 1] + 1
+          : Math.max(previous[j], current[j - 1]);
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+/** Symmetric word similarity (Dice over the LCS), 0..1. */
+export function wordSimilarity(a: string, b: string): number {
+  const left = normalizeWords(a);
+  const right = normalizeWords(b);
+  if (left.length === 0 && right.length === 0) return 1;
+  return (2 * lcsLength(left, right)) / (left.length + right.length);
+}
+
