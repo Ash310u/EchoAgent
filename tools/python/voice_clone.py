@@ -267,3 +267,38 @@ def load_engine(device):
     log(f"engine loaded on {device} ({precision}) in {time.time() - started:.1f}s")
     return torch, model
 
+
+def ready_conds(torch, model, exaggeration):
+    """Match the conditioning to the transformer's dtype and the energy setting.
+
+    Setting emotion_adv here (instead of letting generate() rebuild it) keeps
+    it in the transformer's dtype.
+    """
+    dtype = next(model.t3.parameters()).dtype
+    cond = model.conds.t3
+    cond.emotion_adv = exaggeration * torch.ones(1, 1, 1)
+    model.conds.t3 = cond.to(device=model.device)
+    for key, value in vars(model.conds.t3).items():
+        if torch.is_tensor(value) and value.is_floating_point():
+            setattr(model.conds.t3, key, value.to(dtype))
+
+
+def embed_files(model, files):
+    import librosa
+    import torch
+    from chatterbox.models.s3tokenizer import S3_SR
+
+    wavs = [librosa.load(path, sr=S3_SR)[0] for path in files]
+    with torch.inference_mode():
+        return model.ve.embeds_from_wavs(wavs, sample_rate=S3_SR, batch_size=8)
+
+
+def is_oom(error):
+    return "out of memory" in str(error).lower()
+
+
+def free_gpu(model=None):
+    import gc
+
+    import torch
+
