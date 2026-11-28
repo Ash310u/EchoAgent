@@ -36,3 +36,38 @@ npm run voice:setup      # once: installs the engine into .venv-voice (several G
 npm start                # opens Voice Studio in your browser
 ```
 
+Windows: run `install\voice.bat` (it installs CUDA PyTorch when an NVIDIA GPU
+is present), then `npm start`. macOS: double-click `install/voice.command`.
+
+## The four steps
+
+| Step | What you do |
+| --- | --- |
+| **Profile** | Type a name and click **Create** |
+| **1 · Record** | Read each line shown and press <kbd>Space</kbd> to record or stop. Or upload a recording made in any app |
+| **2 · Build** | Click **🔨 Build my voice**. Watch the progress, the readiness level and the "Sounds like you" score |
+| **3 · Try** | Type any text, set **Energy** and **Pace**, click **🔊 Speak**, then play or download the WAV |
+| **4 · Default** | Optionally make the voice your default, for the CLI and other apps |
+
+## Command line
+
+The same features are available without the browser:
+
+```bash
+npm run voice:clone -- help
+npm run voice:clone -- check                 # ffmpeg, engine, GPU
+npm run voice:clone -- init ashu
+npm run voice:clone -- build ashu            # after recording into voices/ashu/raw/
+npm run voice:clone -- test ashu "Any text" --play
+npm run voice:clone -- use ashu              # default voice
+```
+
+## Using your voice in other projects
+
+A built profile lives in `voices/<name>/profile/` and the default is stored
+in `voices/active.json`. Apps that read this layout can narrate with your
+voice. [GitHub Showcase](https://github.com/Ash310u/repoVidGen) uses it for
+its video voice-overs.
+
+## Development
+
