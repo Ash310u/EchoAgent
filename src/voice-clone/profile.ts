@@ -77,3 +77,38 @@ export type VoiceManifest = {
   };
 };
 
+export function voicesRoot(root = process.cwd()): string {
+  return path.join(root, "voices");
+}
+
+export function validateProfileName(name: string | undefined): string {
+  if (!name) throw new Error("Give the profile a name, e.g.  npm run voice:clone -- init ashu");
+  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(name)) {
+    throw new Error(
+      `"${name}" is not a valid profile name. Use letters, digits, "-" or "_" (max 40 characters).`
+    );
+  }
+  if (name.toLowerCase() === "kokoro") {
+    throw new Error(`"kokoro" is reserved: it selects the built-in Kokoro voice.`);
+  }
+  return name;
+}
+
+export type ProfilePaths = {
+  dir: string;
+  raw: string;
+  work: string;
+  converted: string;
+  clips: string;
+  profile: string;
+  reference: string;
+  selftest: string;
+  tests: string;
+  manifest: string;
+  conds: string;
+  speaker: string;
+  report: string;
+  settings: string;
+  readingScript: string;
+};
+
