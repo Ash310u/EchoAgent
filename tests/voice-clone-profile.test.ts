@@ -132,3 +132,11 @@ describe("active voice resolution", () => {
   });
 });
 
+describe("narrator description", () => {
+  test("names the engine and similarity for a clone, and the Kokoro voice otherwise", () => {
+    build("ashu");
+    const clone = resolveActiveVoice(root, { SHOWCASE_VOICE: "ashu" });
+    assert.equal(describeVoice(clone, "am_fenrir"), "clone:ashu (chatterbox, similarity 0.90)");
+    assert.equal(describeVoice({ engine: "kokoro", source: "default" }, "am_fenrir"), "kokoro:am_fenrir");
+  });
+});
