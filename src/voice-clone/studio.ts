@@ -529,3 +529,33 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
   throw new Error(`No free port found from ${port} to ${port + 9}.`);
 }
 
+function normalizeOverrides(input: unknown): Partial<typeof DEFAULT_SETTINGS> {
+  if (!input || typeof input !== "object") return {};
+  const merged = normalizeSettings(input);
+  const source = input as Record<string, unknown>;
+  return Object.fromEntries(
+    (Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[])
+      .filter(key => source[key] !== undefined)
+      .map(key => [key, merged[key]])
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Entry point                                                         */
+/* ------------------------------------------------------------------ */
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const profile = process.argv.slice(2).find(arg => !arg.startsWith("--"));
+  startStudio()
+    .then(url => {
+      const target = profile ? `${url}?profile=${encodeURIComponent(profile)}` : url;
+      console.log(`Voice Studio is running at ${target}`);
+      console.log("Keep this window open while you use it. Press Ctrl+C to stop.");
+      if (!process.argv.includes("--no-open")) openBrowser(target);
+    })
+    .catch(error => {
+      console.error(`✘ ${(error as Error).message}`);
+      process.exitCode = 1;
+    });
+}
