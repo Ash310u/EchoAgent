@@ -34,3 +34,30 @@ function voiceCandidates(root: string): PythonSpec[] {
   return list;
 }
 
+let voiceCache: PythonSpec | null = null;
+
+export function resolveVoicePython(root = process.cwd()): PythonSpec {
+  if (voiceCache) return voiceCache;
+  const code =
+    "import importlib.util, sys; " +
+    `sys.exit(0 if all(importlib.util.find_spec(m) for m in ${JSON.stringify(VOICE_PYTHON_MODULES)}) else 1)`;
+  const failures: string[] = [];
+  for (const spec of voiceCandidates(root)) {
+    const result = spawnSync(spec.command, [...spec.baseArgs, "-c", code], {
+      stdio: "ignore",
+      windowsHide: true,
+      timeout: 20_000,
+    });
+    if (result.status === 0) {
+      voiceCache = spec;
+      return spec;
+    }
+    failures.push(`${spec.command}: ${result.error ? result.error.message : "engine modules missing"}`);
+  }
+  throw new Error(
+    "The voice-cloning engine is not installed.\n" +
+      "Install it once with:  npm run voice:setup\n" +
+      "(or set VOICE_PYTHON to an interpreter that has chatterbox-tts and faster-whisper).\n" +
+      `Tried:\n  - ${failures.join("\n  - ")}`
+  );
+}
