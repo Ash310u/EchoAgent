@@ -40,3 +40,42 @@ export type AnalyzedClip = {
   expectedLineId: string | null;
 };
 
+export type ClipMatch = {
+  /** Script lines this clip contributes words to. */
+  lineIds: string[];
+  /** Script words of each line that were heard in this clip. */
+  lineWords: Record<string, number>;
+  /** Share of the clip's words that align to the script, 0..1. */
+  precision: number;
+};
+
+export type ClipVerdict = {
+  usable: boolean;
+  /** Hard reasons the clip was rejected. */
+  rejections: string[];
+  /** Soft problems that lower the score. */
+  warnings: string[];
+  /** 0..1 quality score; higher clips become references first. */
+  score: number;
+};
+
+export type EvaluatedClip = AnalyzedClip & { match: ClipMatch; verdict: ClipVerdict };
+
+export const QUALITY = {
+  /** Short punchy lines ("Wow.") are ~0.6 s; they count for coverage. */
+  minClipSec: 0.6,
+  maxClipSec: 25,
+  /** Reject below this signal-to-noise ratio. */
+  minSnrDb: 15,
+  /** Warn below this: audible room noise. */
+  goodSnrDb: 25,
+  maxClippingRatio: 0.005,
+  warnClippingRatio: 0.0005,
+  minSpeechLevelDb: -45,
+  maxNoSpeechProb: 0.6,
+  noSpeechLogprob: -0.8,
+  minAvgLogprob: -1.2,
+  /** A line counts as read when this share of its words was heard in order. */
+  lineCoverageRecall: 0.7,
+} as const;
+
