@@ -75,3 +75,48 @@ describe("clip quality gates", () => {
     assert.ok(verdict.score > 0.9);
   });
 
+  test("noise, clipping, low level and runaway length are rejected with reasons", () => {
+    const noisy = evaluateClip(clip("x", { metrics: { ...CLEAN, snrDb: 10 } }), match);
+    assert.match(noisy.rejections.join(), /too noisy/);
+    const clipped = evaluateClip(clip("x", { metrics: { ...CLEAN, clippingRatio: 0.02 } }), match);
+    assert.match(clipped.rejections.join(), /distorted/);
+    const quiet = evaluateClip(clip("x", { metrics: { ...CLEAN, speechLevelDb: -50 } }), match);
+    assert.match(quiet.rejections.join(), /too quiet/);
+    const long = evaluateClip(clip("x", { durationSec: 30 }), match);
+    assert.match(long.rejections.join(), /too long/);
+  });
+
+  test("mild noise is a warning, not a rejection", () => {
+    const verdict = evaluateClip(clip("x", { metrics: { ...CLEAN, snrDb: 20 } }), match);
+    assert.equal(verdict.usable, true);
+    assert.match(verdict.warnings.join(), /background noise/);
+  });
+
+  test("the no-speech flag alone does not reject confident words (short punchy lines)", () => {
+    const confident = evaluateClip(clip("Wow.", { durationSec: 0.8, noSpeechProb: 0.62, avgLogprob: -0.01 }), match);
+    assert.equal(confident.usable, true);
+    const silence = evaluateClip(clip("uh", { noSpeechProb: 0.9, avgLogprob: -1.1 }), match);
+    assert.match(silence.rejections.join(), /no clear speech/);
+  });
+
+  test("a line-by-line take that reads the wrong line is rejected", () => {
+    const [evaluated] = evaluateClips(
+      [clip("Glue the sheet to the dark blue background.", { expectedLineId: "L001", sourceFile: "L001.webm" })],
+      SCRIPT
+    );
+    assert.equal(evaluated.verdict.usable, false);
+    assert.match(evaluated.verdict.rejections.join(), /does not match line L001/);
+  });
+
+  test("a line-by-line take split by a pause is judged as a whole", () => {
+    const evaluated = evaluateClips(
+      [
+        clip("The birch canoe slid", { expectedLineId: "L001", sourceFile: "L001.webm", startSec: 0 }),
+        clip("on the smooth planks.", { expectedLineId: "L001", sourceFile: "L001.webm", startSec: 3 }),
+      ],
+      SCRIPT
+    );
+    assert.ok(evaluated.every(item => item.verdict.usable));
+  });
+});
+
