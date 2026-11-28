@@ -85,3 +85,43 @@ function run(
   });
 }
 
+function safeStem(file: string, index: number): string {
+  const stem = path.basename(file, path.extname(file)).replace(/[^a-z0-9_-]+/gi, "_").slice(0, 40);
+  return `${String(index + 1).padStart(3, "0")}-${stem || "take"}`;
+}
+
+async function convertRecordings(
+  recordings: string[],
+  convertedDir: string,
+  log: BuildLog
+): Promise<{ id: string; source: string; converted: string; expectedLineId: string | null }[]> {
+  fs.rmSync(convertedDir, { recursive: true, force: true });
+  fs.mkdirSync(convertedDir, { recursive: true });
+  const items = [];
+  for (const [index, source] of recordings.entries()) {
+    const id = safeStem(source, index);
+    const converted = path.join(convertedDir, `${id}.wav`);
+    await run("ffmpeg", [
+      "-hide_banner", "-loglevel", "error", "-y",
+      "-i", source,
+      "-vn", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le",
+      converted,
+    ]);
+    items.push({ id, source, converted, expectedLineId: lineIdFromFilename(source) });
+  }
+  log(`  converted ${items.length} recording(s) to 24 kHz mono`);
+  return items;
+}
+
+const echoEngineLog = (log: BuildLog) => (line: string) => {
+  const match = /^\[voice\] (.*)$/.exec(line.trim());
+  if (match) log(`  ${match[1]}`);
+};
+
+export type AnalysisResult = {
+  lines: ScriptLine[];
+  clips: EvaluatedClip[];
+  readiness: Readiness;
+  files: number;
+};
+
