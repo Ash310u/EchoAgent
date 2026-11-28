@@ -89,3 +89,39 @@ def measure(samples, sample_rate, noise_floor_db=None):
         "clippingRatio": round(float(np.mean(np.abs(samples) >= 0.999)), 6),
     }
 
+
+def load_mono(path):
+    samples, sample_rate = sf.read(path, dtype="float32", always_2d=True)
+    return samples.mean(axis=1), sample_rate
+
+
+# --------------------------------------------------------------------------
+# analyze
+# --------------------------------------------------------------------------
+
+# A reader pauses ~1 s between script lines; a gap this long ends a clip.
+CLIP_GAP_SEC = 0.5
+SOFT_MAX_CLIP_SEC = 10.0
+HARD_MAX_CLIP_SEC = 18.0
+
+
+def group_words(words):
+    """Split a recording's word stream into line-sized clips."""
+    clips, current = [], []
+    for word in words:
+        if current:
+            gap = word["start"] - current[-1]["end"]
+            length = current[-1]["end"] - current[0]["start"]
+            sentence_end = current[-1]["word"].strip().endswith((".", "!", "?"))
+            if (
+                gap >= CLIP_GAP_SEC
+                or (length >= SOFT_MAX_CLIP_SEC and sentence_end)
+                or length >= HARD_MAX_CLIP_SEC
+            ):
+                clips.append(current)
+                current = []
+        current.append(word)
+    if current:
+        clips.append(current)
+    return clips
+
