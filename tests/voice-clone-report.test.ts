@@ -94,3 +94,35 @@ describe("build report", () => {
     assert.doesNotMatch(html, new RegExp(root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   });
 
+  test("clips are tagged as reference, usable or rejected with their reasons", () => {
+    const html = renderReport({
+      name: "ashu",
+      root,
+      manifest: manifest(),
+      readiness: READY,
+      clips: [clip("c1", true, "The quick brown fox"), clip("c2", true, "Glue the sheet"), clip("c3", false, "Smoky fires")],
+    });
+    assert.match(html, /tag ref">reference/);
+    assert.match(html, /tag ok">usable/);
+    assert.match(html, /tag bad">rejected/);
+    assert.match(html, /too noisy \(SNR 9 dB, need ≥ 15\)/);
+  });
+});
+
+describe("build guard rails", () => {
+  test("self-test sentences are not lines from the reading script", () => {
+    const script = new Set(loadReadingScript().map(line => line.text));
+    for (const sentence of SELFTEST_SENTENCES) assert.equal(script.has(sentence), false);
+  });
+
+  test("analysing a profile without recordings explains how to add them", async () => {
+    await assert.rejects(analyzeRecordings("ashu", () => {}, root), /No recordings found[\s\S]*voices\/ashu\/raw|No recordings found[\s\S]*voices\\ashu\\raw/);
+  });
+
+  test("a blocked build carries the readiness and where its report is", () => {
+    const error = new BuildBlockedError(READY, "/tmp/report.html");
+    assert.equal(error.readiness.level, "recommended");
+    assert.equal(error.reportPath, "/tmp/report.html");
+    assert.equal(error.name, "BuildBlockedError");
+  });
+});
