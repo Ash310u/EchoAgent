@@ -263,3 +263,39 @@ export function prepareTtsText(input: string): string {
   text = speakDates(text);
   text = speakNumbers(text);
 
+  // Pluses: 100+ -> one hundred plus, 50+ -> fifty plus
+  text = text.replace(/(\d+)\+/g, "$1 plus");
+
+  // CLI double dashes e.g. --version, --port, --help
+  text = text.replace(/--([a-zA-Z][a-zA-Z0-9_-]*)/g, "$1");
+
+  text = text
+    .replace(/\be\.g\./gi, "for example")
+    .replace(/\bi\.e\./gi, "that is")
+    .replace(/\betc\./gi, "and so on")
+    .replace(/\bvs\.?\b/gi, "versus")
+    .replace(/\bw\//gi, "with ")
+    .replace(/&/g, " and ")
+    .replace(/@/g, " at ")
+    .replace(/\+/g, " plus ")
+    .replace(/[\u00D7\u2715]/g, " times ")
+    .replace(/[\u2192\u279C]/g, " to ")
+    .replace(/=>|->/g, " to ")
+    .replace(/[=<>]/g, " ")
+    .replace(/[$\u20AC\u00A3]/g, " ")
+    .replace(/[\\/]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.!?;:])/g, "$1")
+    // Only comma/semicolon/colon need a trailing space. Inserting one after a
+    // period would split product names such as Next.js into "Next. js".
+    .replace(/([,;:])(?=\S)/g, "$1 ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // The pronunciation dictionary is the single source of truth for
+  // names, acronyms and product terms.
+  text = toSpoken(text);
+
+  // Deduplicate consecutive identical words or acronyms (e.g. "version version", "API API")
+  return deduplicateSpokenWords(text);
+}
