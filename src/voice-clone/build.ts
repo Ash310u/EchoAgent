@@ -125,3 +125,46 @@ export type AnalysisResult = {
   files: number;
 };
 
+export async function analyzeRecordings(
+  name: string,
+  log: BuildLog,
+  root = process.cwd()
+): Promise<AnalysisResult> {
+  const paths = profilePaths(name, root);
+  const recordings = listRecordings(name, root);
+  if (recordings.length === 0) {
+    throw new Error(
+      `No recordings found in ${paths.raw}\n` +
+        `Record with:  npm run voice:clone -- record ${name}\n` +
+        "or copy your own audio files (wav, mp3, m4a, webm, …) into that folder."
+    );
+  }
+  const python = resolveVoicePython(root);
+  const lines = loadReadingScript();
+
+  log(`Step 1/4: converting ${recordings.length} recording(s)…`);
+  const items = await convertRecordings(recordings, paths.converted, log);
+  fs.mkdirSync(paths.work, { recursive: true });
+  const inputsFile = path.join(paths.work, "analyze-inputs.json");
+  fs.writeFileSync(inputsFile, JSON.stringify(items, null, 2), "utf8");
+
+  log("Step 2/4: transcribing and measuring (first run downloads the recogniser)…");
+  fs.rmSync(paths.clips, { recursive: true, force: true });
+  const raw: AnalyzedClip[] = [];
+  await run(
+    python.command,
+    [
+      ...python.baseArgs, toolboxScript(root), "analyze",
+      "--inputs", inputsFile,
+      "--clips-dir", paths.clips,
+      "--whisper-model", process.env.VOICE_WHISPER_MODEL ?? "small.en",
+    ],
+    {
+      onStdoutLine: line => {
+        const message = parseProtocolLine(line);
+        if (message && "clip" in message) raw.push(message.clip as AnalyzedClip);
+      },
+      onStderrLine: echoEngineLog(log),
+    }
+  );
+
