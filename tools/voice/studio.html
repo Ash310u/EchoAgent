@@ -357,3 +357,38 @@ function renderRecord() {
   }
 }
 
+function recording() { return recorder && recorder.state === "recording"; }
+
+async function ensureMic() {
+  if (stream) return;
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  });
+  const ctx = new AudioContext();
+  analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const data = new Float32Array(analyser.fftSize);
+  const tick = () => {
+    analyser.getFloatTimeDomainData(data);
+    let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v));
+    peakHold = Math.max(peak, peakHold * 0.92);
+    const m = $("meter");
+    m.style.width = Math.min(100, peakHold * 100) + "%";
+    m.style.background = peakHold > 0.97 ? "#e5484d" : peakHold > 0.7 ? "#f5a524" : "#30a46c";
+    if (recording()) {
+      if (peak > 0.98) clipFrames++;
+      if (peak < 0.02) quietFrames++; else quietFrames = 0;
+      if (clipFrames > 3) $("warning").textContent = "⚠ Too loud (clipping): lower the mic level or move back a little.";
+      else if (quietFrames > 240) $("warning").textContent = "⚠ Very quiet: is the right microphone selected? Move closer.";
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function pickMime() {
+  for (const t of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+  return "";
+}
+
