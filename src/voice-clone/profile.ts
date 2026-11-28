@@ -112,3 +112,40 @@ export type ProfilePaths = {
   readingScript: string;
 };
 
+export function profilePaths(name: string, root = process.cwd()): ProfilePaths {
+  const dir = path.join(voicesRoot(root), validateProfileName(name));
+  const work = path.join(dir, "work");
+  const profile = path.join(dir, "profile");
+  return {
+    dir,
+    raw: path.join(dir, "raw"),
+    work,
+    converted: path.join(work, "converted"),
+    clips: path.join(work, "clips"),
+    profile,
+    reference: path.join(profile, "reference"),
+    selftest: path.join(profile, "selftest"),
+    tests: path.join(dir, "tests"),
+    manifest: path.join(profile, "voice.json"),
+    conds: path.join(profile, "conds.pt"),
+    speaker: path.join(profile, "speaker.npy"),
+    report: path.join(profile, "report.html"),
+    settings: path.join(dir, "settings.json"),
+    readingScript: path.join(dir, "reading-script.md"),
+  };
+}
+
+export const AUDIO_EXTENSIONS = [
+  ".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".oga", ".opus", ".webm", ".mp4", ".mov", ".mkv",
+];
+
+export function listRecordings(name: string, root = process.cwd()): string[] {
+  const { raw } = profilePaths(name, root);
+  if (!fs.existsSync(raw)) return [];
+  return fs
+    .readdirSync(raw)
+    .filter(file => AUDIO_EXTENSIONS.includes(path.extname(file).toLowerCase()))
+    .sort()
+    .map(file => path.join(raw, file));
+}
+
