@@ -479,3 +479,48 @@ export function selectReferenceClips(clips: EvaluatedClip[]): EvaluatedClip[] {
   return chosen;
 }
 
+/** The clips averaged into the speaker embedding (identity, not style). */
+export function selectEmbeddingClips(clips: EvaluatedClip[]): EvaluatedClip[] {
+  return clips
+    .filter(clip => clip.verdict.usable && clip.durationSec >= 2)
+    .sort(byScore)
+    .slice(0, REFERENCE.embeddingClips);
+}
+
+/* ------------------------------------------------------------------ */
+/* Readiness                                                           */
+/* ------------------------------------------------------------------ */
+
+export type ReadinessLevel = "insufficient" | "minimum" | "recommended" | "excellent";
+
+/**
+ * Thresholds on *clean speech*: the summed length of usable clips, without
+ * the pauses between lines. The engine copies a voice from ~10 s of
+ * reference and confirms identity from a few dozen clips, so quality and
+ * variety matter far more than length. Measured on test speakers: 3.9 min of
+ * clean speech cloned as well as 12.8 min.
+ *
+ * Reading the core (~3 min) yields ~2.5 min of clean speech.
+ */
+export const READINESS = {
+  /** Consent + about the first 10 core lines. */
+  minimumSec: 60,
+  /** The core, with room for a few rejected takes. */
+  recommendedSec: 120,
+  /** Core + extras. */
+  excellentSec: 210,
+} as const;
+
+export type Readiness = {
+  level: ReadinessLevel;
+  /** Ready to build at all. */
+  buildable: boolean;
+  consent: boolean;
+  usableSec: number;
+  rejectedSec: number;
+  coreCoverage: number;
+  narrationCoverage: number;
+  missingCoreLines: string[];
+  advice: string[];
+};
+
