@@ -157,3 +157,44 @@ describe("readiness", () => {
   const consent = () =>
     evaluated("My name is Sam, and I am recording my own voice to create a voice profile for my videos.", { durationSec: 6 });
 
+  test("no consent line: not buildable, and the advice says so first", () => {
+    const readiness = assessReadiness([evaluated("The birch canoe slid on the smooth planks.", { durationSec: 400 })], SCRIPT);
+    assert.equal(readiness.consent, false);
+    assert.equal(readiness.buildable, false);
+    assert.match(readiness.advice[0], /consent line L000/);
+  });
+
+  test("levels follow clean-speech minutes", () => {
+    const level = (seconds: number) =>
+      assessReadiness([consent(), evaluated("The birch canoe slid on the smooth planks.", { durationSec: seconds })], SCRIPT).level;
+    assert.equal(level(30), "insufficient");
+    assert.equal(level(READINESS.minimumSec), "minimum");
+    assert.equal(level(READINESS.recommendedSec), "recommended");
+  });
+
+  test("excellent is reached by clean minutes alone; extras are optional", () => {
+    const readiness = assessReadiness(
+      [consent(), evaluated("The birch canoe slid on the smooth planks.", { durationSec: READINESS.excellentSec })],
+      SCRIPT
+    );
+    assert.equal(readiness.level, "excellent");
+  });
+
+  test("a recommended profile is pointed at the optional extras by their real ids", () => {
+    const readiness = assessReadiness(
+      [consent(), evaluated("The birch canoe slid on the smooth planks.", { durationSec: READINESS.recommendedSec })],
+      SCRIPT
+    );
+    assert.ok(readiness.advice.some(item => /extras \(L201\)/.test(item)));
+  });
+
+  test("rejected clips do not count toward coverage or minutes, and missing lines are listed", () => {
+    const bad = evaluated("Glue the sheet to the dark blue background.", { durationSec: 200 });
+    bad.verdict = { usable: false, rejections: ["too noisy (SNR 9 dB, need ≥ 15)"], warnings: [], score: 0 };
+    const readiness = assessReadiness([consent(), bad], SCRIPT);
+    assert.equal(readiness.usableSec, 6);
+    assert.equal(readiness.rejectedSec, 200);
+    assert.ok(readiness.missingCoreLines.includes("L002"));
+    assert.ok(readiness.advice.some(item => /too noisy/.test(item)));
+  });
+
