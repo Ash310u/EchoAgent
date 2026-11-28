@@ -246,3 +246,68 @@ function startJob(kind: Job["kind"], profile: string): Job {
   return current;
 }
 
+/* ------------------------------------------------------------------ */
+/* State                                                               */
+/* ------------------------------------------------------------------ */
+
+function lastAnalysis(name: string): Readiness | null {
+  try {
+    const file = path.join(profilePaths(name).work, "analysis.json");
+    return (JSON.parse(fs.readFileSync(file, "utf8")) as { readiness: Readiness }).readiness;
+  } catch {
+    return null;
+  }
+}
+
+function fileUrl(name: string, file: string): string {
+  const rel = path.relative(profilePaths(name).dir, file).split(path.sep).join("/");
+  return `/files/${encodeURIComponent(name)}/${rel.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+function profileState(name: string) {
+  const paths = profilePaths(name);
+  const files = fs.existsSync(paths.raw) ? fs.readdirSync(paths.raw).sort() : [];
+  const takes: string[] = [];
+  const uploads: { name: string; bytes: number; url: string }[] = [];
+  for (const file of files) {
+    if (!AUDIO_EXTENSIONS.includes(path.extname(file).toLowerCase())) continue;
+    const id = lineIdFromFilename(file);
+    if (id) takes.push(id);
+    else {
+      const full = path.join(paths.raw, file);
+      uploads.push({ name: file, bytes: fs.statSync(full).size, url: fileUrl(name, full) });
+    }
+  }
+  const manifest = readManifest(name);
+  const built = manifest !== null && fs.existsSync(paths.conds);
+  const outputs = fs.existsSync(paths.tests)
+    ? fs
+        .readdirSync(paths.tests)
+        .filter(file => file.startsWith("studio-") && file.endsWith(".wav"))
+        .sort()
+        .reverse()
+        .slice(0, 8)
+        .map(file => ({ name: file, url: fileUrl(name, path.join(paths.tests, file)) }))
+    : [];
+  return {
+    name,
+    takes,
+    uploads,
+    built,
+    manifest: manifest
+      ? {
+          ...manifest,
+          selftest: {
+            ...manifest.selftest,
+            samples: manifest.selftest.samples.map(sample => ({ ...sample, url: fileUrl(name, sample.file) })),
+          },
+        }
+      : null,
+    referenceUrl: built ? fileUrl(name, path.join(paths.profile, "reference.wav")) : null,
+    reportUrl: fs.existsSync(paths.report) ? fileUrl(name, paths.report) : null,
+    analysis: lastAnalysis(name),
+    settings: readSettings(name),
+    outputs,
+  };
+}
+
