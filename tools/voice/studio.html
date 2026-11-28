@@ -392,3 +392,48 @@ function pickMime() {
   return "";
 }
 
+async function startRecording() {
+  try { await ensureMic(); } catch (e) { $("warning").textContent = "Microphone not available: " + e.message; return; }
+  chunks = []; clipFrames = 0; quietFrames = 0; $("warning").textContent = "";
+  const mimeType = pickMime();
+  recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 256000 } : undefined);
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.start();
+  $("record").textContent = "⏹ Stop"; $("record").classList.add("recording");
+}
+
+function stopRecording(advance) {
+  if (!recording()) return;
+  const line = lines()[S.index], name = S.profile;
+  setTimeout(() => {   // a short tail so the last word is never cut
+    recorder.onstop = async () => {
+      $("record").textContent = "⏺ Record"; $("record").classList.remove("recording");
+      const type = recorder.mimeType || "audio/webm";
+      const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
+      try {
+        await api(`/api/take?${q(name)}&line=${line.id}&ext=${ext}`, { method: "POST", body: new Blob(chunks, { type }) });
+      } catch (e) { $("warning").textContent = "Not saved: " + e.message; return; }
+      S.takes.add(line.id);
+      S.state.profile.takes = [...S.takes];
+      if (advance && S.index < lines().length - 1) {
+        S.index++; render();
+        if ($("auto").checked) setTimeout(startRecording, 400);
+      } else render();
+    };
+    recorder.stop();
+  }, 300);
+}
+
+$("record").onclick = () => recording() ? stopRecording(true) : startRecording();
+$("prev").onclick = () => { if (!recording() && S.index > 0) { S.index--; renderRecord(); } };
+$("next").onclick = () => { if (!recording() && S.index < lines().length - 1) { S.index++; renderRecord(); } };
+$("play").onclick = () => new Audio(`/api/take?${q(S.profile)}&line=${lines()[S.index].id}&t=${Date.now()}`).play();
+document.addEventListener("keydown", e => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || $("pane-rec").classList.contains("hidden") || !S.state?.profile) return;
+  if (e.code === "Space") { e.preventDefault(); $("record").click(); }
+  else if (e.code === "Escape") stopRecording(false);
+  else if (e.code === "ArrowLeft") $("prev").click();
+  else if (e.code === "ArrowRight") $("next").click();
+  else if (e.key === "p" || e.key === "P") $("play").click();
+});
+
