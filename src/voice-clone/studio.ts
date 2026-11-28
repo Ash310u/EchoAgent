@@ -72,3 +72,46 @@ export function safeJoin(base: string, rel: string): string | null {
   return target === base || target.startsWith(base + path.sep) ? target : null;
 }
 
+/** Keep an uploaded filename usable and harmless. */
+export function sanitizeUploadName(name: string): string | null {
+  const base = path.basename(name).replace(/[^a-z0-9._-]+/gi, "_").replace(/^\.+/, "").slice(0, 80);
+  const ext = path.extname(base).toLowerCase();
+  return base && AUDIO_EXTENSIONS.includes(ext) ? base : null;
+}
+
+export function openBrowser(url: string): void {
+  const [command, args] =
+    process.platform === "win32"
+      ? ["cmd", ["/c", "start", "", url]]
+      : process.platform === "darwin"
+        ? ["open", [url]]
+        : ["xdg-open", [url]];
+  try {
+    spawn(command as string, args as string[], { stdio: "ignore", detached: true, windowsHide: true }).unref();
+  } catch {
+    /* the URL is printed anyway */
+  }
+}
+
+function send(res: http.ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(payload),
+    "Cache-Control": "no-store",
+  });
+  res.end(payload);
+}
+
+async function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > 64 * 1024) throw new Error("request too large");
+    chunks.push(chunk as Buffer);
+  }
+  const text = Buffer.concat(chunks).toString("utf8");
+  return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+}
+
