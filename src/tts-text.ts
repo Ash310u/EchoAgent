@@ -227,3 +227,39 @@ export function prepareTtsText(input: string): string {
     .replace(/https?:\/\/\S+/gi, " ")
     .replace(/\bwww\.\S+/gi, " ");
 
+  // Protect programming languages with symbols before general punctuation stripping
+  text = text.replace(/(?<![A-Za-z0-9])C#(?![\w#])/g, "C sharp");
+  text = text.replace(/(?<![A-Za-z0-9])C\+\+(?![\w+])/g, "C plus plus");
+
+  // Rank numbers, issue numbers and social hashtags:
+  // #1 tool / #1 on GitHub -> number one
+  text = text.replace(/(?<!\w)#1(?!\d)/g, "number one");
+  // #2 through #9
+  text = text.replace(/(?<!\w)#([2-9])(?!\d)/g, (_m, d: string) => `number ${numberWords(d)}`);
+  // GitHub issue / PR numbers (#123, #45)
+  text = text.replace(/(?<!\w)#(\d{2,})/g, (_m, d: string) => `issue ${numberWords(d)}`);
+  // Social / topic hashtags like #hashtag, #trending, #ai, #dev
+  text = text.replace(/(?<!\w)#([a-zA-Z][a-zA-Z0-9_-]*)/g, "hashtag $1");
+  // Clean any remaining bare hashes, tildes, carets
+  text = text.replace(/[#~^]/g, " ");
+
+  // Keep apostrophes, hyphens and sentence punctuation; normalise the rest.
+  text = text
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u2014\u2013]/g, ", ")
+    .replace(/\u2026/g, ".")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Times such as 12:30 should not keep a colon that a regex might read as
+  // punctuation or that a voice may pronounce oddly.
+  text = text.replace(/\b(\d{1,2}):(\d{2})\b/g, "$1 $2");
+  // Colons are not spoken as a separate word; remove them so Kokoro does not
+  // pronounce "colon".
+  text = text.replace(/:/g, " ");
+
+  text = speakCommands(text);
+  text = speakDates(text);
+  text = speakNumbers(text);
+
