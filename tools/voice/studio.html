@@ -68,3 +68,48 @@
   .big { font-size: 18px; padding: 13px 22px; }
   .spinner { display:inline-block; width:14px; height:14px; border:2px solid #fff6; border-top-color:#fff; border-radius:50%; animation: spin .8s linear infinite; vertical-align: -2px; }
   @keyframes spin { to { transform: rotate(360deg) } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>🎙️ Voice Studio</h1>
+      <div class="dim">Clone your voice and speak any text with it. Everything stays on this computer.</div>
+    </div>
+    <div class="row">
+      <span id="engine" class="chip">checking engine…</span>
+      <span id="narrator" class="chip"></span>
+    </div>
+  </header>
+
+  <div id="engine-missing" class="notice hidden"></div>
+
+  <!-- Profile ------------------------------------------------------------>
+  <section class="card">
+    <div class="row spread">
+      <h2>Voice profile</h2>
+      <div class="row">
+        <select id="profile-select"></select>
+        <input id="new-name" type="text" placeholder="new profile name (e.g. ashu)" maxlength="40">
+        <button id="create" class="primary">Create</button>
+      </div>
+    </div>
+    <div id="no-profile" class="dim" style="margin-top:8px">Create a profile to start. Use letters, digits, "-" or "_".</div>
+  </section>
+
+  <!-- 1. Record ------------------------------------------------------------>
+  <section class="card" id="step-record">
+    <div class="row spread">
+      <h2><span class="num">1</span> Record your voice</h2>
+      <span id="readiness-chip" class="chip"></span>
+    </div>
+    <div class="body">
+      <div class="progress" id="progress"><span id="progress-fill"></span></div>
+      <div class="stats">
+        <div>Recorded <b id="rec-min">0.0</b> / <span id="rec-target"></span> min</div>
+        <div>Lines <b id="rec-lines">0</b> / <span id="rec-total"></span></div>
+        <div>Core <b id="rec-core">0%</b></div>
+        <div>Consent <b id="rec-consent">✘</b></div>
+      </div>
+
