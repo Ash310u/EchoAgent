@@ -120,3 +120,40 @@ describe("clip quality gates", () => {
   });
 });
 
+function evaluated(text: string, overrides: Partial<AnalyzedClip> = {}, score = 0.9): EvaluatedClip {
+  const base = clip(text, overrides);
+  const [match] = matchClips([base], SCRIPT);
+  return { ...base, match, verdict: { usable: true, rejections: [], warnings: [], score } };
+}
+
+describe("reference and embedding selection", () => {
+  test("prefers the best clip, tops up from the same recording, skips consent and short clips", () => {
+    const clips = [
+      evaluated("My name is Sam, and I am recording my own voice to create a voice profile for my videos.", { durationSec: 6 }, 0.99),
+      evaluated("The birch canoe slid on the smooth planks.", { durationSec: 5, sourceFile: "a.wav" }, 0.95),
+      evaluated("Glue the sheet to the dark blue background.", { durationSec: 4, sourceFile: "b.wav" }, 0.94),
+      evaluated("Version two point zero landed on March fifteenth.", { durationSec: 4, sourceFile: "a.wav" }, 0.8),
+      evaluated("Wow.", { durationSec: 1, sourceFile: "a.wav" }, 0.97),
+    ];
+    const chosen = selectReferenceClips(clips).map(item => item.text);
+    assert.deepEqual(chosen, [
+      "The birch canoe slid on the smooth planks.",
+      "Version two point zero landed on March fifteenth.",
+      "Glue the sheet to the dark blue background.",
+    ]);
+  });
+
+  test("embedding uses usable clips of 2 s or more, best first", () => {
+    const clips = [
+      evaluated("a", { durationSec: 1.5 }, 0.99),
+      evaluated("b", { durationSec: 3 }, 0.5),
+      evaluated("c", { durationSec: 3 }, 0.7),
+    ];
+    assert.deepEqual(selectEmbeddingClips(clips).map(item => item.text), ["c", "b"]);
+  });
+});
+
+describe("readiness", () => {
+  const consent = () =>
+    evaluated("My name is Sam, and I am recording my own voice to create a voice profile for my videos.", { durationSec: 6 });
+
