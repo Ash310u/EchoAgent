@@ -125,3 +125,57 @@ def group_words(words):
         clips.append(current)
     return clips
 
+
+def resolve_device(requested):
+    if requested != "auto":
+        return requested
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return "cuda"
+        if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+            return "mps"
+    except Exception:  # noqa: BLE001
+        pass
+    return "cpu"
+
+
+def cmd_analyze(args):
+    from faster_whisper import WhisperModel
+
+    with open(args.inputs, encoding="utf-8") as handle:
+        inputs = json.load(handle)
+    device = resolve_device(args.device)
+    whisper_device = "cuda" if device == "cuda" else "cpu"
+    compute = "float16" if whisper_device == "cuda" else "int8"
+    log(f"loading recogniser {args.whisper_model} on {whisper_device} ({compute})")
+    model = WhisperModel(args.whisper_model, device=whisper_device, compute_type=compute)
+    os.makedirs(args.clips_dir, exist_ok=True)
+
+    files = []
+    for index, item in enumerate(inputs):
+        path = item["converted"]
+        samples, sample_rate = load_mono(path)
+        log(f"[{index + 1}/{len(inputs)}] transcribing {os.path.basename(item['source'])}")
+        segments, _info = model.transcribe(
+            path,
+            language="en",
+            word_timestamps=True,
+            vad_filter=True,
+            beam_size=5,
+            condition_on_previous_text=False,
+        )
+        words, no_speech = [], {}
+        for segment in segments:
+            for word in segment.words or []:
+                entry = {
+                    "start": float(word.start),
+                    "end": float(word.end),
+                    "word": word.word,
+                    "probability": float(word.probability),
+                    "segment": segment.id,
+                }
+                words.append(entry)
+            no_speech[segment.id] = float(segment.no_speech_prob)
+
