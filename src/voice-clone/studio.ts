@@ -36,3 +36,39 @@ import { MAX_SPEAK_CHARS, speakText } from "./speak.js";
  * serves files from inside a profile folder.
  */
 
+const PAGE = path.join(process.cwd(), "tools", "voice", "studio.html");
+const MAX_TAKE_BYTES = 60 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+const TAKE_EXTENSIONS = new Set(["webm", "ogg", "wav", "m4a", "mp4"]);
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".wav": "audio/wav",
+  ".webm": "audio/webm",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".mp4": "audio/mp4",
+  ".mp3": "audio/mpeg",
+  ".flac": "audio/flac",
+  ".aac": "audio/aac",
+};
+
+/** Same-origin check for state-changing requests. */
+export function isSameOrigin(origin: string | undefined, host: string | undefined): boolean {
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+/** Resolve `rel` inside `base`; null when it would escape it. */
+export function safeJoin(base: string, rel: string): string | null {
+  const target = path.resolve(base, rel);
+  return target === base || target.startsWith(base + path.sep) ? target : null;
+}
+
