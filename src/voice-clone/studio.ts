@@ -438,3 +438,51 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
         }
       }
 
+      if (url.pathname === "/api/upload") {
+        const name = validateProfileName(profileParam);
+        const file = sanitizeUploadName(url.searchParams.get("file") ?? "");
+        if (!file) {
+          send(res, 400, { ok: false, error: `unsupported file type; use ${AUDIO_EXTENSIONS.join(", ")}` });
+          return;
+        }
+        const raw = profilePaths(name).raw;
+        const target = path.join(raw, file);
+        if (method === "POST") {
+          fs.mkdirSync(raw, { recursive: true });
+          const size = await saveBody(req, target, MAX_UPLOAD_BYTES);
+          send(res, 200, { ok: true, name: file, bytes: size });
+          return;
+        }
+        if (method === "DELETE") {
+          fs.rmSync(target, { force: true });
+          send(res, 200, { ok: true });
+          return;
+        }
+      }
+
+      if (method === "POST" && (url.pathname === "/api/build" || url.pathname === "/api/check")) {
+        const name = validateProfileName(profileParam);
+        const started = startJob(url.pathname === "/api/build" ? "build" : "check", name);
+        send(res, 200, { ok: true, job: started.id });
+        return;
+      }
+
+      if (method === "POST" && url.pathname === "/api/speak") {
+        const body = await readJson(req);
+        const name = validateProfileName(String(body.profile ?? ""));
+        if (job?.status === "running" && job.kind === "build" && job.profile === name) {
+          send(res, 409, { ok: false, error: "This voice is being rebuilt; try again when the build finishes." });
+          return;
+        }
+        const result = await speakText(name, String(body.text ?? ""), normalizeOverrides(body.settings));
+        send(res, 200, {
+          ok: true,
+          url: fileUrl(name, result.file),
+          name: path.basename(result.file),
+          durationSec: result.durationSec,
+          generateSec: result.generateSec,
+          pieces: result.pieces,
+        });
+        return;
+      }
+
