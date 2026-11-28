@@ -311,3 +311,46 @@ function profileState(name: string) {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* Server                                                              */
+/* ------------------------------------------------------------------ */
+
+export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ?? process.env.VOICE_RECORDER_PORT ?? 5190)): Promise<string> {
+  const lines = loadReadingScript();
+  const knownLines = new Set(lines.map(line => line.id));
+  checkEngine();
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      const method = req.method ?? "GET";
+      if (method !== "GET" && !isSameOrigin(req.headers.origin, req.headers.host)) {
+        send(res, 403, { ok: false, error: "cross-origin request refused" });
+        return;
+      }
+
+      if (method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(fs.readFileSync(PAGE));
+        return;
+      }
+
+      // Profile files (recordings, self-test audio, outputs, report), read-only.
+      if (method === "GET" && url.pathname.startsWith("/files/")) {
+        const [, , rawName, ...rest] = url.pathname.split("/");
+        const name = validateProfileName(decodeURIComponent(rawName ?? ""));
+        const file = safeJoin(profilePaths(name).dir, rest.map(decodeURIComponent).join("/"));
+        if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+          send(res, 404, { ok: false, error: "not found" });
+          return;
+        }
+        const ext = path.extname(file).toLowerCase();
+        res.writeHead(200, {
+          "Content-Type": MIME[ext] ?? "application/octet-stream",
+          "Cache-Control": "no-store",
+          ...(url.searchParams.has("download") ? { "Content-Disposition": `attachment; filename="${path.basename(file)}"` } : {}),
+        });
+        fs.createReadStream(file).pipe(res);
+        return;
+      }
+
