@@ -175,3 +175,55 @@ export function prepareTtsText(input: string): string {
   // the synthesizer and the aligner — normalise all of them to ASCII "-" first.
   text = text.replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, "-");
 
+  // Number-word compounds with hyphens defeat both the synthesizer and the
+  // aligner's tokenizer, which splits them. Make the hyphen a space — only
+  // inside number-words, so identifiers like "pipeshub-ai" are untouched.
+  text = text.replace(
+    /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)-(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b/gi,
+    "$1 $2"
+  );
+  text = text.replace(
+    /\b([a-z]*hundred|[a-z]*thousand)-(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b/gi,
+    "$1 $2"
+  );
+
+  // Drop parenthetical URL route paths like (/admin/) or (/api/v1/)
+  // which otherwise get stripped of slashes and cause duplicate speech ("API api v1", "admin admin").
+  text = text.replace(/\(\s*\/[a-zA-Z0-9_./-]+\s*\)/g, " ");
+
+  // Clean owner/repo where owner and repo are identical across slash (e.g. "Opendray/opendray" -> "Opendray")
+  text = text.replace(/\b([a-zA-Z0-9_-]+)\/(\1)\b/gi, "$1");
+
+  // Collapse duplicate words across slash or dash, e.g. "API/API" or "API-API".
+  // Multi-character only: repeated single letters are spelled acronyms
+  // ("L L M", "C S S" in hyphens) and collapsing them says "L M" / "C S".
+  text = text.replace(/\b([a-zA-Z0-9]{2,})[\s/\\-]+(\1)\b/gi, "$1");
+
+  text = text
+    // Fenced code, front matter and HTML are not speech.
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/g, " ")
+    .replace(/```[\s\S]*?```/g, " ")
+    // Images disappear; links keep their visible label.
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1")
+    // Inline code is kept only when it contains safe words.
+    .replace(/`([^`]+)`/g, (_match, code: string) => ` ${speakInlineCode(code)} `)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s{0,3}>\s?/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*\d+[.)]\s+/gm, "")
+    // Emphasis markers.
+    .replace(/\*\*(.*?)\*\*/gs, "$1")
+    .replace(/__(.*?)__/gs, "$1")
+    .replace(/\*(.*?)\*/gs, "$1")
+    .replace(/_(.*?)_/gs, "$1")
+    .replace(/~~(.*?)~~/gs, "$1")
+    // Table separators and raw Markdown punctuation.
+    .replace(/\|/g, " ")
+    .replace(/^\s*[-: ]+\s*$/gm, " ")
+    // URLs and bare repository paths are not read aloud.
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/\bwww\.\S+/gi, " ");
+
