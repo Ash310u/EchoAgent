@@ -111,3 +111,37 @@ describe("alignment", () => {
     assert.ok(match.precision < 0.5);
   });
 
+  test("common words at the end of a take are not borrowed by later lines", () => {
+    const script = parseReadingScript(`
+L000 | My name is [say your name].
+L024 | Follow for a new open source discovery every day, and I'll see you in the next one.
+L201 | That's the next one. It's fast, it's free, and you will see it is the one.
+`);
+    const [match] = matchClips(
+      [clip("Follow for a new open source discovery every day, and I'll see you in the next one.")],
+      script
+    );
+    assert.deepEqual(match.lineIds, ["L024"]);
+    assert.equal(match.precision, 1);
+  });
+
+  test("ad-libbed speech has low precision", () => {
+    const [match] = matchClips([clip("I really like pizza on rainy afternoons.")], SCRIPT);
+    assert.ok(match.precision < 0.3);
+  });
+});
+
+describe("line recall", () => {
+  test("words heard across several clips add up per line, capped at the whole line", () => {
+    const parts = [clip("The birch canoe slid"), clip("on the smooth planks."), clip("The birch canoe slid on the smooth planks.")];
+    const matches = matchClips(parts, SCRIPT);
+    const recall = lineRecall(matches.map(match => ({ match })), SCRIPT);
+    assert.equal(recall.get("L001"), 1);
+    assert.equal(recall.get("L002"), 0);
+  });
+
+  test("word similarity is symmetric and 1 for identical text", () => {
+    assert.equal(wordSimilarity("Glue the sheet.", "glue THE sheet"), 1);
+    assert.equal(wordSimilarity("a b c d", "a b"), wordSimilarity("a b", "a b c d"));
+  });
+});
