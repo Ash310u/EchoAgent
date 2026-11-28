@@ -85,3 +85,38 @@ describe("speech text normalisation", () => {
     );
   });
 
+  test("slashes and dashes do not cause double pronunciations or stutters", () => {
+    // Parenthetical route paths with slashes should not repeat the preceding noun
+    const opendray = prepareTtsText(
+      "A single Go binary on your host serves the web admin (/admin/) and a REST + WebSocket API (/api/v1/)."
+    );
+    assert.equal(
+      opendray,
+      "A single Go binary on your host serves the web admin and a rest plus WebSocket A P I."
+    );
+
+    // CLI option flags (--version) before version numbers should not stutter "version version"
+    const flowery = prepareTtsText(
+      "To get started, the README starts you with the command dotnet add package Flowery.NET --version 4.0.0."
+    );
+    assert.equal(
+      flowery,
+      "To get started, the read me starts you with the command dotnet add package Flowery.NET version four point zero point zero."
+    );
+
+    // Natural version sentences should never say "version version"
+    assert.equal(
+      prepareTtsText("It is currently version 1.0.0."),
+      "It is currently version one point zero point zero."
+    );
+    assert.equal(
+      prepareTtsText("Available in version v2.0."),
+      "Available in version two point zero."
+    );
+
+    // Identical owner/repo across slash should not stutter
+    assert.equal(
+      prepareTtsText("Explore Opendray/opendray and pipeshub-ai/pipeshub-ai."),
+      "Explore Opendray and pipeshub-ai."
+    );
+
