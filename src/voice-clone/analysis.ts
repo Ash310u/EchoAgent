@@ -122,3 +122,42 @@ export function numberToWords(n: number): string[] {
   return words;
 }
 
+/** "2023" read as a year: "twenty twenty three"; 2000–2009: "two thousand …". */
+function yearWords(n: number): string[] {
+  if (n >= 2000 && n <= 2009) return numberToWords(n);
+  const high = Math.floor(n / 100);
+  const low = n % 100;
+  return [...below1000(high), ...(low === 0 ? ["hundred"] : low < 10 ? ["oh", ONES[low]] : below1000(low))];
+}
+
+function ordinalWords(n: number): string[] {
+  const words = numberToWords(n);
+  const last = words[words.length - 1];
+  words[words.length - 1] =
+    ORDINAL[last] ?? (last.endsWith("y") ? `${last.slice(0, -1)}ieth` : `${last}th`);
+  return words;
+}
+
+/**
+ * The recogniser writes numbers as digits ("Version 2.0", "10,000",
+ * "15th", "99%", "$5"); the script spells them. Spell them the way the
+ * script does, for matching only.
+ */
+export function spellNumbers(text: string): string {
+  return text
+    .replace(/\$(\d[\d,]*)/g, (_m, digits: string) => `${digits} dollars`)
+    .replace(/(\d+(?:\.\d+)+)/g, (match: string) =>
+      match
+        .split(".")
+        .map(part => (part.length > 1 && part.startsWith("0") ? part.split("").map(d => ONES[Number(d)]).join(" ") : numberToWords(Number(part)).join(" ")))
+        .join(" point ")
+    )
+    .replace(/(\d+)(st|nd|rd|th)\b/gi, (_m, digits: string) => ordinalWords(Number(digits)).join(" "))
+    .replace(/\b(\d{1,3}(?:,\d{3})+|\d+)\b/g, (match: string) => {
+      const n = Number(match.replace(/,/g, ""));
+      const isYear = !match.includes(",") && match.length === 4 && n >= 1900 && n <= 2099;
+      return (isYear ? yearWords(n) : numberToWords(n)).join(" ");
+    })
+    .replace(/%/g, " percent");
+}
+
