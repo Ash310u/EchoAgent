@@ -209,3 +209,64 @@ async function assembleReference(
   return references.reduce((sum, clip) => sum + clip.durationSec, 0);
 }
 
+export async function buildProfile(
+  name: string,
+  log: BuildLog,
+  root = process.cwd()
+): Promise<VoiceManifest> {
+  const paths = profilePaths(name, root);
+  const analysis = await analyzeRecordings(name, log, root);
+  const { clips, readiness } = analysis;
+
+  if (!readiness.buildable) {
+    fs.mkdirSync(paths.profile, { recursive: true });
+    fs.writeFileSync(paths.report, renderReport({ name, clips, readiness, manifest: null }), "utf8");
+    throw new BuildBlockedError(readiness, paths.report);
+  }
+
+  log("Step 3/4: assembling the reference voice…");
+  const references = selectReferenceClips(clips);
+  const embedding = selectEmbeddingClips(clips);
+  const referenceWav = path.join(paths.profile, "reference.wav");
+  fs.mkdirSync(paths.profile, { recursive: true });
+  const referenceSec = await assembleReference(references, paths.reference, referenceWav);
+  log(`  reference: ${references.length} clip(s), ${referenceSec.toFixed(1)}s; embedding: ${embedding.length} clip(s)`);
+
+  log("Step 4/4: building the voice profile and self-testing it (first run downloads ~3 GB)…");
+  const settings = readSettings(name, root);
+  const python = resolveVoicePython(root);
+  const configFile = path.join(paths.work, "profile-config.json");
+  fs.writeFileSync(
+    configFile,
+    JSON.stringify(
+      {
+        reference: referenceWav,
+        embeddingClips: embedding.map(clip => clip.clipFile),
+        settings,
+        condsOut: paths.conds,
+        speakerOut: paths.speaker,
+        selftestDir: paths.selftest,
+        selftestSentences: SELFTEST_SENTENCES,
+      },
+      null,
+      2
+    ),
+    "utf8"
+  );
+  type ProfileResult = {
+    device: string;
+    embeddingClips: number;
+    recordingConsistency: number;
+    samples: SelftestSample[];
+  };
+  const results: ProfileResult[] = [];
+  await run(python.command, [...python.baseArgs, toolboxScript(root), "profile", "--config", configFile], {
+    onStdoutLine: line => {
+      const message = parseProtocolLine(line);
+      if (message && message.done === true) results.push(message as unknown as ProfileResult);
+    },
+    onStderrLine: echoEngineLog(log),
+  });
+  const done = results[0];
+  if (!done) throw new Error("The voice engine finished without reporting a result.");
+
