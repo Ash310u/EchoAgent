@@ -270,3 +270,36 @@ export async function buildProfile(
   const done = results[0];
   if (!done) throw new Error("The voice engine finished without reporting a result.");
 
+  const similarity =
+    done.samples.reduce((sum, sample) => sum + sample.similarity, 0) / Math.max(1, done.samples.length);
+  const previous = readManifest(name, root);
+  const now = new Date().toISOString();
+  const manifest: VoiceManifest = {
+    schema: MANIFEST_SCHEMA,
+    name,
+    engine: ENGINE_ID,
+    createdAt: previous?.createdAt ?? now,
+    updatedAt: now,
+    device: done.device,
+    settings,
+    recordings: {
+      files: analysis.files,
+      clips: clips.length,
+      usableClips: clips.filter(clip => clip.verdict.usable).length,
+    },
+    readiness,
+    reference: {
+      clips: references.map(clip => clip.id),
+      durationSec: Math.round(referenceSec * 10) / 10,
+    },
+    embedding: { clips: done.embeddingClips, recordingConsistency: done.recordingConsistency },
+    selftest: {
+      similarity: Math.round(similarity * 1000) / 1000,
+      grade: gradeSimilarity(similarity),
+      samples: done.samples,
+    },
+  };
+  writeManifest(manifest, root);
+  fs.writeFileSync(paths.report, renderReport({ name, clips, readiness, manifest }), "utf8");
+  return manifest;
+}
