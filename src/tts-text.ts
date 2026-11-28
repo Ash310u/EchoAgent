@@ -102,3 +102,38 @@ function speakNumbers(text: string): string {
     .replace(/\b(\d{1,4})\b/g, (match, value: string) => numberWords(value));
 }
 
+function speakInlineCode(raw: string): string {
+  const code = raw.trim();
+  if (!code) return "";
+  // A path or file name is not something to read character by character.
+  if (/^[\w./\\-]+$/.test(code) && /[./\\]/.test(code)) return "";
+  // Command-looking inline code is translated in speakCommandPatterns below
+  // when it is on a line; inline instances keep safe words only.
+  return code
+    .replace(/["'`]/g, "")
+    .replace(/[;{}[\]()<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function speakCommands(text: string): string {
+  return text
+    .replace(
+      /\b(npm|pnpm|yarn|bun|cargo|pip3?|brew|go|npx)\s+(install|add|i|create-[\w.-]+)(?:\s+-{1,2}[\w-]+)*\s*([@\w./-]+)?/gi,
+      (_match, manager: string, verb: string, packageName?: string) => {
+        const isCreator = /^create-/i.test(verb);
+        const spokenVerb =
+          verb === "i" ? "install" : isCreator ? verb.replace(/-/g, " ") : verb;
+        const command = `${manager} ${spokenVerb}`;
+        const spokenPackage = (packageName ?? "")
+          .replace(/^@/, "")
+          .replace(/[-_/]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        return `the ${command} command${
+          spokenPackage && !isCreator ? ` for ${spokenPackage}` : ""
+        }`;
+      }
+    );
+}
+
