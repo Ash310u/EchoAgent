@@ -437,3 +437,50 @@ document.addEventListener("keydown", e => {
   else if (e.key === "p" || e.key === "P") $("play").click();
 });
 
+/* ---------------- 1b. upload ---------------- */
+function showTab(rec) {
+  $("pane-rec").classList.toggle("hidden", !rec); $("pane-up").classList.toggle("hidden", rec);
+  $("tab-rec").classList.toggle("on", rec); $("tab-up").classList.toggle("on", !rec);
+}
+$("tab-rec").onclick = () => showTab(true);
+$("tab-up").onclick = () => showTab(false);
+$("show-script").onclick = e => {
+  e.preventDefault();
+  const box = $("script-text");
+  box.textContent = lines().filter(l => l.part !== "narration").map(l => `${l.id}  ${l.text}`).join("\n\n");
+  box.classList.toggle("hidden");
+};
+function renderUploads() {
+  const table = $("uploads");
+  const key = JSON.stringify(S.state.profile.uploads.map(u => [u.name, u.bytes]));
+  if (table.dataset.key === key) return;
+  table.dataset.key = key;
+  table.innerHTML = "";
+  for (const u of S.state.profile.uploads) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${escapeHtml(u.name)}</td><td class="dim">${(u.bytes / 1048576).toFixed(1)} MB</td><td><audio controls preload="none" src="${u.url}"></audio></td><td><button class="small">Remove</button></td>`;
+    tr.querySelector("button").onclick = async () => {
+      if (!confirm(`Remove ${u.name}?`)) return;
+      await api(`/api/upload?${q(S.profile)}&file=${encodeURIComponent(u.name)}`, { method: "DELETE" });
+      refresh();
+    };
+    table.appendChild(tr);
+  }
+}
+async function uploadFiles(files) {
+  for (const file of files) {
+    $("upload-status").textContent = `Uploading ${file.name}…`;
+    try {
+      await api(`/api/upload?${q(S.profile)}&file=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+    } catch (e) { $("upload-status").textContent = `${file.name}: ${e.message}`; return; }
+  }
+  $("upload-status").textContent = files.length ? `✔ Added ${files.length} file(s). Next: build your voice.` : "";
+  refresh();
+}
+$("pick").onclick = () => $("file").click();
+$("file").onchange = () => uploadFiles([...$("file").files]);
+const drop = $("drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); uploadFiles([...e.dataTransfer.files]); };
+
