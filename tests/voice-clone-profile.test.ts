@@ -90,3 +90,45 @@ describe("profile store", () => {
   });
 });
 
+describe("active voice resolution", () => {
+  test("defaults to Kokoro with no profile chosen", () => {
+    assert.deepEqual(resolveActiveVoice(root, {}), { engine: "kokoro", source: "default" });
+  });
+
+  test("voices/active.json selects a built profile; use kokoro clears it", () => {
+    build("ashu");
+    setActiveProfile("ashu", root);
+    const voice = resolveActiveVoice(root, {});
+    assert.equal(voice.engine, "clone");
+    assert.equal(voice.engine === "clone" && voice.source, "voices/active.json");
+    setActiveProfile(null, root);
+    assert.equal(readActiveProfileName(root), null);
+    assert.equal(resolveActiveVoice(root, {}).engine, "kokoro");
+  });
+
+  test("SHOWCASE_VOICE wins in both directions", () => {
+    build("ashu");
+    build("guest");
+    setActiveProfile("ashu", root);
+    assert.equal(resolveActiveVoice(root, { SHOWCASE_VOICE: "kokoro" }).engine, "kokoro");
+    const voice = resolveActiveVoice(root, { SHOWCASE_VOICE: "guest" });
+    assert.equal(voice.engine === "clone" && voice.name, "guest");
+  });
+
+  test("a chosen but unbuilt profile is an error, never a silent fallback", () => {
+    setActiveProfile("ashu", root);
+    assert.throws(() => resolveActiveVoice(root, {}), /not built[\s\S]*voice:clone -- build ashu/);
+  });
+
+  test("settings.json overrides only the keys it sets", () => {
+    build("ashu");
+    fs.writeFileSync(profilePaths("ashu", root).settings, JSON.stringify({ exaggeration: 0.7 }));
+    const voice = resolveActiveVoice(root, { SHOWCASE_VOICE: "ashu" });
+    assert.ok(voice.engine === "clone");
+    if (voice.engine === "clone") {
+      assert.equal(voice.settings.exaggeration, 0.7);
+      assert.equal(voice.settings.seed, DEFAULT_SETTINGS.seed);
+    }
+  });
+});
+
