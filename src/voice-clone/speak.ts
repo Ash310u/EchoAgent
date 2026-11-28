@@ -73,3 +73,39 @@ export async function speakText(
   const output = path.join(paths.tests, `studio-${stamp}.wav`);
   fs.mkdirSync(workDir, { recursive: true });
 
+  // One worker per profile, started with the build's settings; the sliders
+  // travel with each request instead of restarting it.
+  const engine = cloneEngineFor(name, voice.conds, voice.manifest.settings, root);
+  const settings = { ...voice.settings, ...overrides };
+  const started = Date.now();
+  try {
+    const pieces = splitForSpeech(trimmed).map(piece => prepareTtsText(piece)).filter(piece => piece.trim());
+    const chunks: SynthesizedChunk[] = [];
+    for (const [index, piece] of pieces.entries()) {
+      const file = path.join(workDir, `${String(index + 1).padStart(3, "0")}.wav`);
+      await engine.synthesize(piece, file, settings.seed, settings);
+      const measured = await probeAudio(file);
+      chunks.push({
+        index,
+        segmentId: `piece-${index + 1}`,
+        file,
+        text: piece,
+        durationMs: measured.durationMs,
+        sampleRate: measured.sampleRate,
+        channels: measured.channels,
+        startMs: 0,
+        endMs: measured.durationMs,
+        hasPhonemeTimings: false,
+      });
+    }
+    const merged = await concatChunks(chunks, output, PAUSE_MS);
+    return {
+      file: output,
+      durationSec: Math.round(merged.durationMs / 100) / 10,
+      generateSec: Math.round((Date.now() - started) / 100) / 10,
+      pieces: chunks.length,
+    };
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+}
