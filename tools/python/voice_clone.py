@@ -179,3 +179,53 @@ def cmd_analyze(args):
                 words.append(entry)
             no_speech[segment.id] = float(segment.no_speech_prob)
 
+        # Room tone: every frame outside the spoken words.
+        rms = frame_rms(samples, sample_rate)
+        spoken = np.zeros(len(rms), dtype=bool)
+        for word in words:
+            a = int(word["start"] / FRAME_SEC)
+            b = int(math.ceil(word["end"] / FRAME_SEC))
+            spoken[max(0, a):min(len(rms), b)] = True
+        gaps = rms[~spoken]
+        if len(gaps) >= 10:
+            noise_floor_db = float(np.percentile([to_db(v) for v in gaps], 50))
+        else:
+            noise_floor_db = float(np.percentile([to_db(v) for v in rms], 10))
+
+        groups = group_words(words)
+        clips = []
+        total = len(samples) / float(sample_rate)
+        for clip_index, group in enumerate(groups):
+            previous_end = groups[clip_index - 1][-1]["end"] if clip_index > 0 else 0.0
+            next_start = groups[clip_index + 1][0]["start"] if clip_index + 1 < len(groups) else total
+            start = max(previous_end, group[0]["start"] - 0.12, 0.0)
+            end = min(next_start, group[-1]["end"] + 0.2, total)
+            a, b = int(start * sample_rate), int(end * sample_rate)
+            piece = samples[a:b]
+            clip_id = f"{item['id']}-{clip_index + 1:03d}"
+            clip_file = os.path.join(args.clips_dir, f"{clip_id}.wav")
+            sf.write(clip_file, piece, sample_rate, subtype="PCM_16")
+            probabilities = [max(w["probability"], 1e-6) for w in group]
+            clips.append({
+                "id": clip_id,
+                "sourceFile": item["source"],
+                "clipFile": clip_file,
+                "startSec": round(start, 3),
+                "endSec": round(end, 3),
+                "durationSec": round(end - start, 3),
+                "text": "".join(w["word"] for w in group).strip(),
+                "avgLogprob": round(float(np.mean(np.log(probabilities))), 4),
+                "noSpeechProb": round(max(no_speech.get(w["segment"], 0.0) for w in group), 4),
+                "metrics": measure(piece, sample_rate, noise_floor_db),
+                "expectedLineId": item.get("expectedLineId"),
+            })
+        files.append({
+            "source": item["source"],
+            "converted": path,
+            "metrics": measure(samples, sample_rate, noise_floor_db),
+            "clips": len(clips),
+        })
+        for clip in clips:
+            emit({"clip": clip})
+    emit({"done": True, "files": files})
+
