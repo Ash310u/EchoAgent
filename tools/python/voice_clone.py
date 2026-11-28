@@ -229,3 +229,41 @@ def cmd_analyze(args):
             emit({"clip": clip})
     emit({"done": True, "files": files})
 
+
+# --------------------------------------------------------------------------
+# Engine helpers
+# --------------------------------------------------------------------------
+
+
+def use_bf16(torch, device):
+    """bfloat16 for the 0.5B text-to-speech transformer on GPUs that support it.
+
+    Halves its weights (peak VRAM ~3.4 GB → ~2.4 GB) with no measurable loss
+    in speaker similarity, so the engine fits next to a desktop's own GPU use.
+    VOICE_PRECISION=fp32 turns it off.
+    """
+    if device != "cuda" or os.environ.get("VOICE_PRECISION", "").lower() == "fp32":
+        return False
+    return bool(torch.cuda.is_bf16_supported())
+
+
+def load_engine(device):
+    import torch
+    from chatterbox.tts import ChatterboxTTS
+
+    started = time.time()
+    if use_bf16(torch, device):
+        # Load on the CPU, shrink the transformer, then move: the fp32 copy
+        # never has to fit on the GPU.
+        model = ChatterboxTTS.from_pretrained(device="cpu")
+        model.t3.to(dtype=torch.bfloat16).to(device)
+        model.s3gen.to(device)
+        model.ve.to(device)
+        model.device = device
+        precision = "bf16"
+    else:
+        model = ChatterboxTTS.from_pretrained(device=device)
+        precision = "fp32"
+    log(f"engine loaded on {device} ({precision}) in {time.time() - started:.1f}s")
+    return torch, model
+
