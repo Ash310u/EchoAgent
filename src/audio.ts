@@ -162,3 +162,32 @@ export async function concatChunks(
     return probeAudio(outputWav);
   }
 
+  const sampleRate = chunks[0].sampleRate;
+  if (chunks.some(chunk => chunk.sampleRate !== sampleRate)) {
+    throw new AudioError("Kokoro returned chunks with mismatched sample rates.");
+  }
+
+  const schedule = pauseSchedule(chunks.length, segments, pauseMs);
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "voice-join-"));
+  const listFile = path.join(scratch, "concat.txt");
+  try {
+    const lines: string[] = [];
+    for (const [index, chunk] of chunks.entries()) {
+      const gap = schedule[index];
+      if (index > 0 && gap > 0) {
+        const gapFile = path.join(scratch, `gap-${index}.wav`);
+        await silenceWav(gap, sampleRate, gapFile);
+        lines.push(`file '${gapFile.replace(/\\/g, "/")}'`);
+      }
+      lines.push(`file '${chunk.file.replace(/\\/g, "/")}'`);
+    }
+    await fs.writeFile(listFile, `${lines.join("\n")}\n`, "utf8");
+    await run("ffmpeg", [
+      "-y", "-f", "concat", "-safe", "0", "-i", listFile,
+      "-c:a", "pcm_s16le", outputWav,
+    ]);
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true });
+  }
+  return probeAudio(outputWav);
+}
