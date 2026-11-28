@@ -562,3 +562,43 @@ export function assessReadiness(clips: EvaluatedClip[], lines: ScriptLine[]): Re
   const narrationCoverage = coverage(narration);
   const missingCoreLines = core.filter(line => !covered.has(line.id)).map(line => line.id);
 
+  let level: ReadinessLevel = "insufficient";
+  if (consent && usableSec >= READINESS.minimumSec) level = "minimum";
+  if (level === "minimum" && usableSec >= READINESS.recommendedSec) level = "recommended";
+  if (level === "recommended" && usableSec >= READINESS.excellentSec) level = "excellent";
+
+  const advice: string[] = [];
+  if (!consent) {
+    advice.push(
+      `Record the consent line ${CONSENT_LINE_ID} ("My name is …, and I am recording my own voice …"). The build will not run without it.`
+    );
+  }
+  const minutes = (seconds: number) => Math.max(1, Math.ceil(seconds / 60));
+  if (usableSec < READINESS.minimumSec) {
+    advice.push(
+      `Only ${(usableSec / 60).toFixed(1)} min of clean speech. Record at least ${minutes(READINESS.minimumSec - usableSec)} more minute(s); ${READINESS.recommendedSec / 60} minutes (the whole core) is recommended.`
+    );
+  } else if (usableSec < READINESS.recommendedSec) {
+    advice.push(
+      `${(usableSec / 60).toFixed(1)} min of clean speech works, but about ${minutes(READINESS.recommendedSec - usableSec)} more minute(s) gets the recommended quality.`
+    );
+  }
+  if (missingCoreLines.length > 0 && coreCoverage < 1) {
+    advice.push(`Core lines not yet captured cleanly (record these next): ${compressIdRanges(missingCoreLines)}.`);
+  }
+  if (level === "recommended" && narration.length > 0 && narrationCoverage < 0.5) {
+    advice.push(
+      `Optional: read the extras (${compressIdRanges(narration.map(line => line.id))}) for a steadier narration voice.`
+    );
+  }
+  const noisy = clips.filter(clip => clip.verdict.rejections.some(reason => reason.startsWith("too noisy"))).length;
+  if (noisy > 0 && noisy >= clips.length / 4) {
+    advice.push(
+      `${noisy} clip(s) were too noisy. Record in a quieter room (turn off fans, close windows) with the mic about 15–20 cm away.`
+    );
+  }
+  const distorted = clips.filter(clip => clip.verdict.rejections.some(reason => reason.startsWith("distorted"))).length;
+  if (distorted > 0) {
+    advice.push(`${distorted} clip(s) were distorted. Lower the microphone input level.`);
+  }
+
