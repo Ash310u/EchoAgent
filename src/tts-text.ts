@@ -285,7 +285,7 @@ export function prepareTtsText(input: string): string {
     .replace(/[$\u20AC\u00A3]/g, " ")
     .replace(/[\\/]/g, " ")
     .replace(/\s+/g, " ")
-    .replace(/\s+([,.!?;:])/g, "$1")
+    .replace(/\s+([,.!?;:])(?![A-Za-z0-9])/g, "$1")
     // Only comma/semicolon/colon need a trailing space. Inserting one after a
     // period would split product names such as Next.js into "Next. js".
     .replace(/([,;:])(?=\S)/g, "$1 ")
