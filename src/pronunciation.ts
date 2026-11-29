@@ -110,6 +110,11 @@ const EXACT: PronunciationEntry[] = [
   { display: "README", spoken: "read me", matchMode: "case-insensitive" },
   { display: "EMFILE", spoken: "em file", matchMode: "case-insensitive" },
   { display: "bunx", spoken: "bun X", matchMode: "case-insensitive" },
+  { display: "apt install", spoken: "A P T install", matchMode: "case-insensitive" },
+  { display: "apt-get", spoken: "A P T get", matchMode: "case-insensitive" },
+  { display: "dpkg", spoken: "D P K G", matchMode: "case-insensitive" },
+  { display: ".deb", spoken: "dot deb", matchMode: "case-insensitive" },
+  { display: ".rpm", spoken: "dot R P M", matchMode: "case-insensitive" },
 ];
 
 /** Longest-first so `Node.js` wins over a hypothetical `js` entry. */
