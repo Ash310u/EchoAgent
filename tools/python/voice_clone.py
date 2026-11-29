@@ -314,16 +314,92 @@ GPU_FULL_HINT = (
 )
 
 
-def trim_silence(wav, sample_rate, threshold_db=-50.0, keep_sec=0.05):
+def trim_silence(wav, sample_rate, threshold_db=-50.0, lead_sec=0.06, tail_sec=0.12, below_speech_db=28.0):
+    """Cut leading and trailing silence, keeping a little air on both sides.
+
+    The engine sometimes keeps generating a faint rumble for a few seconds
+    after the last word. That tail sits well above digital silence, so the
+    cut-off follows the speech itself: anything more than `below_speech_db`
+    under the loud part of the sentence counts as silence at the edges.
+    """
     rms = frame_rms(wav, sample_rate)
-    loud = np.where(np.array([to_db(v) for v in rms]) > threshold_db)[0]
+    levels = np.array([to_db(v) for v in rms])
+    if len(levels) == 0:
+        return wav
+    speech_db = float(np.percentile(levels, 95))
+    threshold_db = max(threshold_db, speech_db - below_speech_db)
+    loud = np.where(levels > threshold_db)[0]
     if len(loud) == 0:
         return wav
     size = int(sample_rate * FRAME_SEC)
-    keep = int(sample_rate * keep_sec)
-    a = max(0, loud[0] * size - keep)
-    b = min(len(wav), (loud[-1] + 1) * size + keep)
+    a = max(0, loud[0] * size - int(sample_rate * lead_sec))
+    b = min(len(wav), (loud[-1] + 1) * size + int(sample_rate * tail_sec))
     return wav[a:b]
+
+
+def shorten_pauses(wav, sample_rate, below_speech_db=28.0, max_pause_sec=0.45, keep_pause_sec=0.3):
+    """Shorten over-long quiet gaps inside an utterance.
+
+    Between sentences the engine sometimes leaves a gap of several seconds
+    filled with faint rumble. Any quiet run longer than `max_pause_sec` is cut
+    down to `keep_pause_sec`, joined with short crossfades so no click is
+    introduced. Normal pauses at commas and full stops are left alone.
+    """
+    rms = frame_rms(wav, sample_rate)
+    levels = np.array([to_db(v) for v in rms])
+    if len(levels) == 0:
+        return wav
+    threshold = float(np.percentile(levels, 95)) - below_speech_db
+    size = int(sample_rate * FRAME_SEC)
+    quiet = levels <= threshold
+    max_frames = int(max_pause_sec / FRAME_SEC)
+    keep = int(sample_rate * keep_pause_sec)
+    fade = int(sample_rate * 0.015)
+    pieces = []
+    cursor = 0
+    i = 0
+    while i < len(quiet):
+        if not quiet[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(quiet) and quiet[j]:
+            j += 1
+        # only interior gaps: the edges are handled by trim_silence
+        if i > 0 and j < len(quiet) and (j - i) > max_frames:
+            start, end = i * size, j * size
+            head_end = start + keep // 2
+            tail_start = end - keep // 2
+            pieces.append(np.array(wav[cursor:head_end], dtype=np.float32))
+            tail = np.array(wav[tail_start:end], dtype=np.float32)
+            if fade > 1 and len(pieces[-1]) > fade and len(tail) > fade:
+                ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
+                pieces[-1][-fade:] = pieces[-1][-fade:] * (1 - ramp) + tail[:fade] * ramp
+                tail = tail[fade:]
+            pieces.append(tail)
+            cursor = end
+        i = j
+    if not pieces:
+        return wav
+    pieces.append(np.array(wav[cursor:], dtype=np.float32))
+    return np.concatenate(pieces)
+
+
+def soften_edges(wav, sample_rate, fade_in_sec=0.025, fade_out_sec=0.12):
+    """Raised-cosine fades so a sentence never starts with a click or stops dead.
+
+    The engine often ends an utterance mid-decay; without a fade the last
+    breath of sound is cut straight to digital silence, which is heard as an
+    abrupt stop followed by the background noise of the next sentence.
+    """
+    out = np.array(wav, dtype=np.float32, copy=True)
+    n_in = min(len(out) // 4, int(sample_rate * fade_in_sec))
+    n_out = min(len(out) // 3, int(sample_rate * fade_out_sec))
+    if n_in > 1:
+        out[:n_in] *= 0.5 - 0.5 * np.cos(np.linspace(0.0, np.pi, n_in, dtype=np.float32))
+    if n_out > 1:
+        out[-n_out:] *= 0.5 + 0.5 * np.cos(np.linspace(0.0, np.pi, n_out, dtype=np.float32))
+    return out
 
 
 def expected_seconds(text):
@@ -348,6 +424,8 @@ def synthesize(torch, model, text, output, settings, seed):
                 temperature=settings["temperature"],
             )
         samples = trim_silence(wav.squeeze(0).float().cpu().numpy().astype(np.float32), model.sr)
+        samples = shorten_pauses(samples, model.sr)
+        samples = soften_edges(samples, model.sr)
         seconds = len(samples) / float(model.sr)
         if budget * 0.35 <= seconds <= max(4.0, budget * 2.2):
             break

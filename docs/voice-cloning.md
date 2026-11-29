@@ -244,6 +244,7 @@ the self-test reflects it.
 | `VOICE_DEVICE` | `auto` | `cuda`, `mps` or `cpu` |
 | `VOICE_PRECISION` | (bf16 on capable GPUs) | `fp32` disables the bfloat16 transformer |
 | `VOICE_PYTHON` | `.venv-voice` | interpreter with the engine installed |
+| `VOICE_POLISH` | `1` | `0` turns off the light denoise and fades applied to every spoken sentence |
 | `VOICE_WHISPER_MODEL` | `small.en` | recogniser used by the build (`base.en` is faster, `medium.en` stricter) |
 | `VOICE_STUDIO_PORT` | `5190` | first port tried by Voice Studio |
 | `VOICE_READY_TIMEOUT_MS` | `1200000` | how long to wait for the engine to load (first run downloads weights) |

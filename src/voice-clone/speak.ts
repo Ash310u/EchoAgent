@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { prepareTtsText } from "../tts-text.js";
-import { concatChunks, probeAudio, type SynthesizedChunk } from "../audio.js";
+import { concatChunks, polishSpeech, probeAudio, type SynthesizedChunk } from "../audio.js";
 import { cloneEngineFor } from "./engine.js";
 import { profilePaths, resolveActiveVoice, type VoiceSettings } from "./profile.js";
 
@@ -84,6 +84,7 @@ export async function speakText(
     for (const [index, piece] of pieces.entries()) {
       const file = path.join(workDir, `${String(index + 1).padStart(3, "0")}.wav`);
       await engine.synthesize(piece, file, settings.seed, settings);
+      await polishSpeech(file);
       const measured = await probeAudio(file);
       chunks.push({
         index,
