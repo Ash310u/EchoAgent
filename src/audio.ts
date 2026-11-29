@@ -86,6 +86,31 @@ function run(
   });
 }
 
+/**
+ * Clean up one cloned sentence: the engine reproduces the hiss of the room the
+ * profile was recorded in, and that hiss switching on and off between
+ * sentences sounds like noise at every join. A gentle rumble filter and
+ * spectral denoise lower it without touching the voice; short fades make
+ * sure the denoiser never leaves a hard edge. Best effort: if the filter
+ * fails the original sentence is kept. `VOICE_POLISH=0` turns it off.
+ */
+export const SPEECH_POLISH_FILTER =
+  "highpass=f=60,afftdn=nr=12:nf=-60:tn=1," +
+  "afade=t=in:d=0.02,areverse,afade=t=in:d=0.08,areverse";
+
+export async function polishSpeech(file: string): Promise<boolean> {
+  if (process.env.VOICE_POLISH === "0") return false;
+  const polished = file.replace(/\.wav$/i, "") + ".polished.wav";
+  try {
+    await run("ffmpeg", ["-y", "-i", file, "-af", SPEECH_POLISH_FILTER, "-c:a", "pcm_s16le", polished]);
+    await fs.rename(polished, file);
+    return true;
+  } catch {
+    await fs.rm(polished, { force: true });
+    return false;
+  }
+}
+
 export async function probeAudio(file: string): Promise<AudioMeasurement> {
   const { stdout } = await execFileAsync("ffprobe", [
     "-v", "error",
