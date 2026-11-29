@@ -314,15 +314,15 @@ GPU_FULL_HINT = (
 )
 
 
-def trim_silence(wav, sample_rate, threshold_db=-50.0, keep_sec=0.05):
+def trim_silence(wav, sample_rate, threshold_db=-50.0, lead_sec=0.06, tail_sec=0.12):
+    """Cut leading and trailing silence, keeping a little air on both sides."""
     rms = frame_rms(wav, sample_rate)
     loud = np.where(np.array([to_db(v) for v in rms]) > threshold_db)[0]
     if len(loud) == 0:
         return wav
     size = int(sample_rate * FRAME_SEC)
-    keep = int(sample_rate * keep_sec)
-    a = max(0, loud[0] * size - keep)
-    b = min(len(wav), (loud[-1] + 1) * size + keep)
+    a = max(0, loud[0] * size - int(sample_rate * lead_sec))
+    b = min(len(wav), (loud[-1] + 1) * size + int(sample_rate * tail_sec))
     return wav[a:b]
 
 
