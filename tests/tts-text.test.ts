@@ -48,6 +48,14 @@ describe("speech text normalisation", () => {
     assert.equal(prepareTtsText("Node.js and Vue.js"), "Node dot J S and Vue dot J S");
   });
 
+  test("a file extension keeps its space and is read out", () => {
+    assert.equal(
+      prepareTtsText("The README shows an apt install for the .deb and a dpkg alternative."),
+      "The read me shows an A P T install for the dot deb and a D P K G alternative."
+    );
+    assert.equal(prepareTtsText("It ends ."), "It ends.");
+  });
+
   test("the pronunciation dictionary is applied last", () => {
     assert.equal(
       prepareTtsText("Use API, CLI, GitHub and C++."),
