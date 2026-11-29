@@ -314,10 +314,21 @@ GPU_FULL_HINT = (
 )
 
 
-def trim_silence(wav, sample_rate, threshold_db=-50.0, lead_sec=0.06, tail_sec=0.12):
-    """Cut leading and trailing silence, keeping a little air on both sides."""
+def trim_silence(wav, sample_rate, threshold_db=-50.0, lead_sec=0.06, tail_sec=0.12, below_speech_db=28.0):
+    """Cut leading and trailing silence, keeping a little air on both sides.
+
+    The engine sometimes keeps generating a faint rumble for a few seconds
+    after the last word. That tail sits well above digital silence, so the
+    cut-off follows the speech itself: anything more than `below_speech_db`
+    under the loud part of the sentence counts as silence at the edges.
+    """
     rms = frame_rms(wav, sample_rate)
-    loud = np.where(np.array([to_db(v) for v in rms]) > threshold_db)[0]
+    levels = np.array([to_db(v) for v in rms])
+    if len(levels) == 0:
+        return wav
+    speech_db = float(np.percentile(levels, 95))
+    threshold_db = max(threshold_db, speech_db - below_speech_db)
+    loud = np.where(levels > threshold_db)[0]
     if len(loud) == 0:
         return wav
     size = int(sample_rate * FRAME_SEC)
