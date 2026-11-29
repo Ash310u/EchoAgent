@@ -326,6 +326,23 @@ def trim_silence(wav, sample_rate, threshold_db=-50.0, lead_sec=0.06, tail_sec=0
     return wav[a:b]
 
 
+def soften_edges(wav, sample_rate, fade_in_sec=0.025, fade_out_sec=0.12):
+    """Raised-cosine fades so a sentence never starts with a click or stops dead.
+
+    The engine often ends an utterance mid-decay; without a fade the last
+    breath of sound is cut straight to digital silence, which is heard as an
+    abrupt stop followed by the background noise of the next sentence.
+    """
+    out = np.array(wav, dtype=np.float32, copy=True)
+    n_in = min(len(out) // 4, int(sample_rate * fade_in_sec))
+    n_out = min(len(out) // 3, int(sample_rate * fade_out_sec))
+    if n_in > 1:
+        out[:n_in] *= 0.5 - 0.5 * np.cos(np.linspace(0.0, np.pi, n_in, dtype=np.float32))
+    if n_out > 1:
+        out[-n_out:] *= 0.5 + 0.5 * np.cos(np.linspace(0.0, np.pi, n_out, dtype=np.float32))
+    return out
+
+
 def expected_seconds(text):
     words = max(1, len(text.split()))
     return words / 2.6
@@ -348,6 +365,7 @@ def synthesize(torch, model, text, output, settings, seed):
                 temperature=settings["temperature"],
             )
         samples = trim_silence(wav.squeeze(0).float().cpu().numpy().astype(np.float32), model.sr)
+        samples = soften_edges(samples, model.sr)
         seconds = len(samples) / float(model.sr)
         if budget * 0.35 <= seconds <= max(4.0, budget * 2.2):
             break
