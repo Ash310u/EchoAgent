@@ -8,5 +8,8 @@ voices/*
 !voices/README.md
 
 .env
+
+# Generated podcast episodes
+podcasts/
 __pycache__/
 *.pyc
