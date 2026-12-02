@@ -1,24 +1,103 @@
 # Podcast Studio
 
 Turn a research paper (or any document) into a finished conversation between
-two to four voices, with one command and no manual step in between.
+two to four voices, with no manual step in between: your cloned voice and,
+for example, the engine's built-in AI voice.
 
-## Plan
+```bash
+npm run podcast -- https://arxiv.org/abs/1706.03762                 # ashu + ai, 5 minutes
+npm run podcast -- paper.pdf --voices ashu,ai --names Ashu,Alex --minutes 8
+npm run podcast -- slides.pptx --voices ashu,ai,sam                  # 3 speakers
+npm run podcast -- --resume podcasts/20261202-0530-1706-03762        # continue a stopped run
+```
 
-1. **Read** a PDF, PowerPoint, Word, text or HTML file, or a web address.
-2. **Write** the dialogue with a Groq model: notes per part of the document,
-   then an outline, then one scene at a time. The free tier allows 8,000
-   tokens a minute, so no request may carry the whole paper.
-3. **Cast** each speaker to a voice: a built profile, or `ai`, the voice that
-   ships with the engine.
-4. **Plan** an ordered array of clips. Every clip names its speaker and voice
-   id. One person may speak several times in a row; the order of the array is
-   the order of the episode.
-5. **Speak** each clip. One worker holds one copy of the model and switches
-   between voices, so the number of speakers does not change GPU memory use.
-   Finished clips are kept, so a stopped run continues where it ended.
-6. **Join** the clips strictly one after another, with pauses that depend on
-   who speaks next and the same loudness for every speaker.
-7. **Export** WAV, MP3, a transcript and the timeline.
+Or open Voice Studio (`npm start`) and click **🎧 Podcast Studio**: paste a
+link or drop a file, choose the speakers, and press **Make the episode**.
 
-There is no review step. Automatic checks on the script replace it.
+## Setup
+
+1. A built voice profile for every cloned speaker (see the main README).
+   `ai` needs nothing: it is the voice that ships with the engine.
+2. A Groq API key: copy `.env.example` to `.env` and set `GROQ_API_KEY`.
+   `GROQ_MODEL` picks the model (default `openai/gpt-oss-120b`).
+3. `npm run voice:setup` once more if your engine was installed before
+   Podcast Studio: it adds `pypdfium2` for reading PDFs.
+
+## What goes in, what comes out
+
+| In | |
+| --- | --- |
+| Documents | PDF, PPTX (slides and speaker notes), DOCX, HTML, TXT, Markdown |
+| Web addresses | any of the above; arXiv abstract pages are fetched as the full paper |
+| Speakers | 2 to 4 different voices, in order: host, guest, skeptic, newcomer |
+
+Each episode gets its own folder in `podcasts/` (not committed to git):
+
+| File | What it is |
+| --- | --- |
+| `podcast.mp3`, `podcast.wav` | the episode, -16 LUFS, peaks under -1.5 dB |
+| `transcript.md` | who says what, with times and the notes each line relies on |
+| `timeline.json` | `voiceOrder` (the voice id of every clip, in playing order) and every clip's text, voice, start and end |
+| `script.json` | the dialogue: speakers, notes, turns |
+| `clips/` | one WAV per clip, named after a hash of its voice and text |
+| `work/` | the extracted text and every model answer, step by step |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[File or URL] --> B[extract_document.py<br/>PDF, PPTX, DOCX, HTML]
+  B --> C[Clean text<br/>drop references]
+  C --> D[Notes per part<br/>Groq]
+  D --> E[Outline<br/>Groq]
+  E --> F[Draft scene<br/>Groq]
+  F --> G[Code checks]
+  G --> H[Editor: fact-check<br/>and fix, Groq]
+  H --> I[Timeline<br/>ordered clips + voice ids]
+  I --> J[One engine worker<br/>all voices, one model]
+  J --> K[Mix<br/>loudness, pauses, limiter]
+  K --> L[MP3, WAV,<br/>transcript, timeline]
+```
+
+| Stage | Code | Notes |
+| --- | --- | --- |
+| Read | `src/podcast/source.ts`, `tools/python/extract_document.py` | The type is decided by content. Documents are untrusted: the extractor runs with `python -I`, unpacks nothing to disk, and refuses XML with a DTD. |
+| Write | `src/podcast/writer.ts`, `prompts.ts`, `groq.ts` | Notes for each 10,000-character part, then an outline, then one scene at a time. Every request stays under the free tier's 8,000 tokens a minute; on a rate limit the client waits as long as Groq asks. |
+| Check | `src/podcast/checks.ts` | Replaces a human review. Code repairs what it can and lists problems: digits, symbols, formulas read aloud, stock phrases, strict alternation, missing names, wrong length. An editor pass then checks every line against the notes and fixes the list. If the editor fails, the checked draft is kept. |
+| Plan | `src/podcast/timeline.ts` | Each turn becomes one or more clips. The array order is the playing order, and one speaker may own several clips in a row. Turn energy sets the engine's expressiveness. |
+| Speak | `src/podcast/render.ts`, `tools/python/voice_clone.py serve` | One worker loads the model once and switches between voices per request, so 2 or 4 speakers use the same GPU memory (about 2.4 GB). Finished clips are reused. |
+| Mix | `src/podcast/mix.ts` | One gain per speaker from the median loudness of their clips, then the clips in order with pauses, then a peak limiter. |
+
+### Pauses
+
+| Between | Silence |
+| --- | --- |
+| pieces of one long turn | 180 ms |
+| two people | 320 ms |
+| two turns of the same person | 520 ms |
+| scenes | 850 ms |
+
+### Resuming
+
+Every finished step is saved in the episode folder: the text, each model
+answer, each clip. Running the folder again (`--resume`, or **Continue** on
+the page) skips everything that is done. This matters on Groq's free tier,
+which also has a daily token limit: a long paper can use it up, and the run
+stops with the time until it resets.
+
+## Limits
+
+- The script is only as good as the model's reading of the text. The editor
+  pass catches most invented claims, but not all; the transcript lists the
+  notes each line relies on, so a claim can be checked against them.
+- Text is read, not pictures: figures, tables drawn as images and scanned
+  PDFs are not understood. Run text recognition on a scanned PDF first.
+- English only, like the voice engine.
+- Clips play one after another; speakers never talk over each other.
+- Each clip is spoken without hearing the one before it, so reactions are
+  in the words more than in the tone.
+
+## Consent
+
+Only use voices of people who agreed to it, and say that an episode is
+AI-generated when you share it. The transcript and the MP3 tags say so.
