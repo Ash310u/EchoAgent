@@ -80,13 +80,16 @@ flowchart LR
 ### Resuming
 
 Every finished step is saved in the episode folder: the text, each model
-answer, each clip. Running the folder again (`--resume`, or **Continue** on
+answer, each clip. Clips the script no longer uses are deleted. Running the folder again (`--resume`, or **Continue** on
 the page) skips everything that is done.
 
 Groq's free tier also limits tokens per day, over a rolling window. When it
 is reached, the run waits by itself, up to 20 minutes per request
 (`GROQ_MAX_WAIT_MS` changes this), and says so in the log. If the wait would
-be longer, the run stops with the time until the reset; resume it then. One
+be longer, the run stops with the time until the reset; resume it then, or
+finish it with the smaller model, which Groq counts separately:
+`GROQ_MODEL=openai/gpt-oss-20b npm run podcast -- --resume <folder>`. It
+writes noticeably weaker scripts (more stock phrases, looser facts). One
 five-minute episode of a 30-page paper uses roughly 40,000 to 60,000 tokens.
 
 ## Limits
