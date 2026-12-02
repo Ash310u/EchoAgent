@@ -43,6 +43,15 @@ export const PAUSES = {
 /** How far turn energy (0.3 to 0.8) moves the voice from its normal delivery. */
 const ENERGY_RANGE = 0.6;
 
+/**
+ * Last fixes before the engine. A hyphen between words makes it slur them
+ * ("retrieval-augmented" came out as "retrieval of minted"), so it becomes a
+ * space; spelled acronyms keep their hyphen-free form.
+ */
+export function speakable(text: string): string {
+  return prepareTtsText(text).replace(/(?<=\p{L})-(?=\p{L})/gu, " ");
+}
+
 export function exaggerationFor(base: number, energy: number): number {
   const value = base + (energy - 0.5) * ENERGY_RANGE;
   return Math.round(Math.min(1, Math.max(0.25, value)) * 100) / 100;
@@ -70,7 +79,7 @@ export function buildTimeline(
     const exaggeration = exaggerationFor(voice.baseExaggeration, turn.energy);
     const pieces = splitForSpeech(turn.text);
     for (const [pieceIndex, piece] of pieces.entries()) {
-      const spokenText = prepareTtsText(piece);
+      const spokenText = speakable(piece);
       if (!spokenText.trim()) continue;
       const pauseBeforeMs = pieceIndex === 0 ? pauseBefore(turns[turnIndex - 1], turn) : PAUSES.sameTurn;
       clips.push({

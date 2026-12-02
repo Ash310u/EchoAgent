@@ -51,6 +51,12 @@ describe("timeline", () => {
     assert.notEqual(a.key, d.key);
   });
 
+  test("hyphens between words become spaces before the engine", () => {
+    const [clip] = buildTimeline([turn("S1", "Retrieval-Augmented Generation is open-domain.")], speakers, voices);
+    assert.equal(clip.spokenText, "Retrieval Augmented Generation is open domain.");
+    assert.equal(clip.text, "Retrieval-Augmented Generation is open-domain.");
+  });
+
   test("energy moves the delivery within safe limits", () => {
     assert.equal(exaggerationFor(0.5, 0.5), 0.5);
     assert.equal(exaggerationFor(0.5, 0.8), 0.68);
