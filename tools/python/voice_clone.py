@@ -8,8 +8,8 @@ does the heavy lifting that needs PyTorch / faster-whisper:
   profile   build the cached voice conditioning (conds.pt) from the chosen
             reference clips, average the speaker embedding over many clips,
             then synthesize self-test sentences and score their similarity
-  serve     long-lived synthesis worker: loads the model and the profile once,
-            then answers one JSON request per stdin line
+  serve     long-lived synthesis worker: loads the model and one or more
+            voices once, then answers one JSON request per stdin line
   warmup    download the engine and recogniser weights ahead of time
 
 Protocol lines written to stdout start with "@@voice " followed by JSON.
@@ -434,13 +434,6 @@ def synthesize(torch, model, text, output, settings, seed):
     return {"durationSec": round(len(samples) / float(model.sr), 3), "attempts": attempts}
 
 
-def load_profile(torch, model, conds_path, device, exaggeration):
-    from chatterbox.tts import Conditionals
-
-    model.conds = Conditionals.load(conds_path, map_location="cpu").to(device)
-    ready_conds(torch, model, exaggeration)
-
-
 # --------------------------------------------------------------------------
 # profile
 # --------------------------------------------------------------------------
@@ -526,23 +519,48 @@ def cmd_profile(args):
 # --------------------------------------------------------------------------
 
 
+def load_voices(torch, model, voices, device):
+    """Conditioning for every voice. `conds: null` is the engine's own voice.
+
+    One model serves all voices: a voice is only its conditioning (a few MB),
+    so a conversation with several speakers needs no extra GPU memory.
+    """
+    import copy
+
+    from chatterbox.tts import Conditionals
+
+    builtin = model.conds
+    loaded = {}
+    for voice_id, voice in voices.items():
+        if voice.get("conds"):
+            loaded[voice_id] = Conditionals.load(voice["conds"], map_location="cpu").to(device)
+        elif builtin is not None:
+            loaded[voice_id] = copy.deepcopy(builtin)
+        else:
+            raise ValueError("the engine has no built-in voice")
+    return loaded
+
+
 def cmd_serve(args):
     with open(args.config, encoding="utf-8") as handle:
         config = json.load(handle)
+    # Older callers send one profile; newer ones a map of named voices.
+    voices = config.get("voices") or {"default": {"conds": config["conds"], "settings": config["settings"]}}
+    default_voice = next(iter(voices))
     device = resolve_device(args.device)
-    torch = model = None
+    torch = model = loaded = None
     failure = None
     for attempt_device in [device] if device == "cpu" else [device, "cpu"]:
         retry = False
         try:
             torch, model = load_engine(attempt_device)
-            load_profile(torch, model, config["conds"], attempt_device, config["settings"]["exaggeration"])
+            loaded = load_voices(torch, model, voices, attempt_device)
             device, failure = attempt_device, None
             break
         except Exception as error:  # noqa: BLE001
             failure = f"{type(error).__name__}: {error}"
             retry = is_oom(error) and attempt_device != "cpu"
-        model = None
+        model = loaded = None
         if not retry:
             break
         log(GPU_FULL_HINT)
@@ -550,9 +568,8 @@ def cmd_serve(args):
     if failure:
         emit({"ready": False, "error": failure})
         return
-    emit({"ready": True, "device": device, "sampleRate": model.sr})
-    base = config["settings"]
-    exaggeration = base["exaggeration"]
+    emit({"ready": True, "device": device, "sampleRate": model.sr, "voices": list(voices)})
+    current = None
     for raw in sys.stdin:
         raw = raw.strip()
         if not raw:
@@ -562,12 +579,17 @@ def cmd_serve(args):
             request = json.loads(raw)
             if request.get("shutdown"):
                 break
-            # Per-request delivery overrides (the Studio's sliders) apply
-            # without reloading the model.
+            voice_id = request.get("voice") or default_voice
+            if voice_id not in voices:
+                raise ValueError(f"unknown voice {voice_id!r}")
+            base = voices[voice_id]["settings"]
+            # Per-request delivery overrides (the Studio's sliders, a
+            # speaker's energy) apply without reloading the model.
             settings = {**base, **{k: v for k, v in (request.get("settings") or {}).items() if k in base}}
-            if settings["exaggeration"] != exaggeration:
+            if current != (voice_id, settings["exaggeration"]):
+                model.conds = loaded[voice_id]
                 ready_conds(torch, model, settings["exaggeration"])
-                exaggeration = settings["exaggeration"]
+                current = (voice_id, settings["exaggeration"])
             started = time.time()
             result = synthesize(
                 torch, model, request["text"], request["output"], settings,
