@@ -84,7 +84,7 @@ export function castSpeakers(voices: string[], names: string[]): Speaker[] {
 /** A folder name from the source and the time. */
 export function episodeFolder(source: string, now = new Date()): string {
   const base = (source.replace(/[?#].*$/, "").split(/[/\\]/).filter(Boolean).pop() ?? "episode")
-    .replace(/\.[a-z0-9]{1,5}$/i, "")
+    .replace(/\.(?:pdf|pptx?|docx?|html?|txt|md|markdown)$/i, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
