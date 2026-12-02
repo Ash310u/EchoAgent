@@ -21,6 +21,8 @@ export type JsonRequest<T> = {
   schema: Record<string, unknown>;
   maxTokens: number;
   temperature?: number;
+  /** How much the model thinks first. Thinking uses up `maxTokens`. */
+  effort?: "low" | "medium";
   /**
    * Turn the reply into a result, or throw to have the model try again. The
    * message is sent to the model. `last` is true on the final try, when
@@ -93,9 +95,8 @@ export class GroqClient implements JsonModel {
       ],
       temperature: request.temperature ?? 0.4,
       max_completion_tokens: request.maxTokens,
-      // Only the gpt-oss models take an effort level. "low" keeps the hidden
-      // reasoning from using up the token allowance.
-      ...(this.model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+      // Only the gpt-oss models take an effort level.
+      ...(this.model.startsWith("openai/gpt-oss") ? { reasoning_effort: request.effort ?? "low" } : {}),
       response_format: {
         type: "json_schema",
         json_schema: { name: request.name.replace(/\W+/g, "_"), strict: true, schema: request.schema },
@@ -131,10 +132,14 @@ export class GroqClient implements JsonModel {
         return choice.message.content;
       }
 
-      const { message, code } = parseError(text);
+      const { message, code, failedGeneration } = parseError(text);
       if (response.status === 401) throw new GroqError("Groq refused the API key. Check GROQ_API_KEY in .env; it may have expired.");
-      // The reply did not match the schema: that is a content problem.
-      if (response.status === 400 && code === "json_validate_failed") throw new Error("The answer was not valid JSON in the required shape.");
+      if (response.status === 400 && code === "json_validate_failed") {
+        // Groq's schema check is stricter than it needs to be and sometimes
+        // rejects good JSON. The caller checks the shape itself, so use it.
+        if (failedGeneration && isJson(failedGeneration)) return failedGeneration;
+        throw new Error("The answer was not valid JSON in the required shape.");
+      }
       if (response.status === 429 || response.status >= 500) {
         const wait = retryDelayMs(response.headers.get("retry-after"), attempt);
         if (wait > MAX_WAIT_MS) {
@@ -159,11 +164,22 @@ export class GroqError extends Error {
   }
 }
 
-function parseError(text: string): { message: string; code: string } {
+type ParsedError = { message: string; code: string; failedGeneration: string };
+
+function parseError(text: string): ParsedError {
   try {
-    const { error } = JSON.parse(text) as { error?: { message?: string; code?: string } };
-    return { message: error?.message ?? text.slice(0, 300), code: error?.code ?? "" };
+    const { error } = JSON.parse(text) as { error?: { message?: string; code?: string; failed_generation?: string } };
+    return { message: error?.message ?? text.slice(0, 300), code: error?.code ?? "", failedGeneration: error?.failed_generation ?? "" };
   } catch {
-    return { message: text.slice(0, 300), code: "" };
+    return { message: text.slice(0, 300), code: "", failedGeneration: "" };
+  }
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
   }
 }
