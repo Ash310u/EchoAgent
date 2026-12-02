@@ -113,7 +113,7 @@ Write for the ear:
 - Write numbers as they are spoken: "twenty eight point four", "three and a half days", "ninety percent".
 - No symbols, formulas, markdown, links, citations, emoji, stage directions, sound effects, or filler sounds such as "hmm", "uh" or "haha".
 - Never read out a formula, a variable name such as Q, K or d model, or notation such as "O of n". Say what the idea does and why it helps, in everyday words.
-- Write acronyms in capitals, and say what they mean the first time.
+- Write acronyms in capitals, and say what they mean the first time. Write shorthand such as "seq2seq" out in full words.
 - "energy" is 0.3 for calm, 0.5 for normal, 0.7 for surprised or excited. Most turns are between 0.4 and 0.6.`;
 }
 
