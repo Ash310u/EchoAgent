@@ -55,6 +55,7 @@ export function outlineSystem(scenes: number): string {
 Plan exactly ${scenes} scenes that build on each other:
 - The first scene opens with why the topic matters to a listener. The last one looks at limits and open questions, then closes.
 - In between, go from the problem to the idea, how it works, and what the results show.
+- Notes from different parts of the document may repeat the same fact. Put each fact in one scene only.
 - Give each scene 3 to 7 note ids. Use a note in only one scene. Leave out notes that are not interesting.
 - "goal" says in one or two sentences what the listener should understand, and what the speakers can honestly question or disagree about.
 - "title" of the episode is short and catchy but true.
@@ -111,6 +112,7 @@ Write for the ear:
 - Plain spoken English with contractions. Full sentences with normal punctuation, and at least 4 words in every turn.
 - Write numbers as they are spoken: "twenty eight point four", "three and a half days", "ninety percent".
 - No symbols, formulas, markdown, links, citations, emoji, stage directions, sound effects, or filler sounds such as "hmm", "uh" or "haha".
+- Never read out a formula, a variable name such as Q, K or d model, or notation such as "O of n". Say what the idea does and why it helps, in everyday words.
 - Write acronyms in capitals, and say what they mean the first time.
 - "energy" is 0.3 for calm, 0.5 for normal, 0.7 for surprised or excited. Most turns are between 0.4 and 0.6.`;
 }
@@ -126,7 +128,8 @@ export function editorSystem(speakers: Speaker[]): string {
 First check every turn against the notes, word by word:
 - Remove or correct anything the notes do not say: numbers, causes, reasons, weaknesses, examples, predictions and comparisons of results. General knowledge about the field does not count as a source.
 - Check that each number belongs to the right model, test and setting, and that differences worked out from several numbers are valid.
-- Opening hooks, questions and closing summaries must be true too. A question must not contain a false claim.
+- Opening hooks, questions and closing summaries must be true too. A question must not contain a false claim. Remove exaggerations such as "near human" or "changes everything" and claims about uses or effects in the real world, unless the notes make them.
+- Remove facts and numbers that the brief lists as already told.
 - A plain definition of a common technical word is allowed. So is an everyday comparison that claims nothing new.
 - Correct "sources" so that it lists the notes each turn relies on.
 
@@ -156,6 +159,8 @@ export type ScenePromptInput = {
   notes: Note[];
   speakers: Speaker[];
   previous: Turn[];
+  /** Facts that earlier scenes already told the listener. */
+  covered: Note[];
   words: number;
 };
 
@@ -187,6 +192,10 @@ Length: about ${input.words} words in total. Every speaker talks at least once.
 Notes for this scene:
 ${formatNotes(input.notes)}
 ${
+  input.covered.length
+    ? `\nAlready told to the listener in earlier scenes. Do not repeat these facts or numbers; refer back in a few words if needed:\n${formatNotes(input.covered)}\n`
+    : ""
+}${
   input.previous.length
     ? `\nLast lines so far:\n${input.previous.map(turn => `${name(turn.speaker)} (${turn.speaker}): ${turn.text}`).join("\n")}`
     : ""

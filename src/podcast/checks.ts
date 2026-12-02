@@ -91,6 +91,8 @@ export function parseScene(value: unknown, rules: SceneRules): Turn[] {
 
 /** Characters and notation a voice cannot say. */
 const UNSPEAKABLE = /[=^√∑∈≤≥<>~|{}\\/·×±²³ᵀ₀-₉]|https?:|\b[A-Za-z]\(|\b[a-z]+_[a-z]+\b/u;
+/** Formulas written out in words are just as hard to follow. */
+const SPOKEN_FORMULA = /\b(?:O of|to the power of|transpose|log base|d ?model|d ?k\b|softmax of)|\b[QKV] times\b/i;
 const STOCK_OPENING = /^(?:exactly|absolutely|great question|good question|that's fascinating|fascinating|got it)\b/i;
 
 /** Problems in a scene that the editor should fix. An empty list means it passes. */
@@ -109,6 +111,9 @@ export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
     if (words < MIN_TURN_WORDS) issues.push(`${quote(turn)} is too short; write at least 4 words.`);
     const symbol = turn.text.match(UNSPEAKABLE);
     if (symbol) issues.push(`${quote(turn)} contains "${symbol[0]}", which cannot be spoken; say the idea in words.`);
+    if (/\b\d/.test(turn.text)) issues.push(`${quote(turn)} contains digits; write numbers as they are spoken.`);
+    const formula = turn.text.match(SPOKEN_FORMULA);
+    if (formula) issues.push(`${quote(turn)} reads out a formula ("${formula[0]}"); explain the idea instead.`);
     if (STOCK_OPENING.test(turn.text)) issues.push(`${quote(turn)} opens with a stock phrase; react to the content instead.`);
   }
   if (!turns.some(turn => turn.sources.length > 0)) issues.push(`No turn names its sources, such as ${rules.notes[0]?.id}.`);
