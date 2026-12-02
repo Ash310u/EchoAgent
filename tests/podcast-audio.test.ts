@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import { speakerGains } from "../src/podcast/mix.js";
 import { castSpeakers, episodeFolder } from "../src/podcast/pipeline.js";
-import { renderClips } from "../src/podcast/render.js";
+import { pruneClips, renderClips } from "../src/podcast/render.js";
 import { buildTimeline, exaggerationFor, PAUSES } from "../src/podcast/timeline.js";
 import type { Speaker, Turn } from "../src/podcast/types.js";
 import { DEFAULT_SETTINGS } from "../src/voice-clone/profile.js";
@@ -107,6 +107,10 @@ describe("clip rendering", () => {
       const progress: number[] = [];
       await renderClips({ clips, voices: engineVoices, dir, command: { command: "missing-command", args: [] }, progress: done => progress.push(done) });
       assert.deepEqual(progress, [2]);
+
+      fs.writeFileSync(path.join(dir, "stale.wav"), "");
+      assert.equal(pruneClips(dir, clips), 1);
+      assert.deepEqual(fs.readdirSync(dir).sort(), clips.map(clip => `${clip.key}.wav`).sort());
     } finally {
       if (previous === undefined) delete process.env.VOICE_POLISH;
       else process.env.VOICE_POLISH = previous;

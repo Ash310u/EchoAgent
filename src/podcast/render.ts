@@ -79,3 +79,12 @@ export async function renderClips(options: RenderOptions): Promise<string[]> {
   }
   return files;
 }
+
+/** Delete clips that the timeline no longer uses, e.g. after a line changed. */
+export function pruneClips(dir: string, clips: Clip[]): number {
+  if (!fs.existsSync(dir)) return 0;
+  const keep = new Set(clips.map(clip => `${clip.key}.wav`));
+  const stale = fs.readdirSync(dir).filter(file => file.endsWith(".wav") && !keep.has(file));
+  for (const file of stale) fs.rmSync(path.join(dir, file), { force: true });
+  return stale.length;
+}

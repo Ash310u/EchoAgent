@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { GroqClient, type JsonModel } from "./groq.js";
 import { mixEpisode, type PlacedClip } from "./mix.js";
-import { renderClips } from "./render.js";
+import { pruneClips, renderClips } from "./render.js";
 import { loadSource, type SourceDocument } from "./source.js";
 import { readJson, step, writeJson } from "./store.js";
 import { buildTimeline } from "./timeline.js";
@@ -140,6 +140,9 @@ export async function runEpisode(folder: string, options: RunOptions = {}): Prom
     command: options.command,
     progress: (done, total) => stage("voicing", done, total),
   });
+
+  const pruned = pruneClips(path.join(dir, "clips"), clips);
+  if (pruned) log(`Removed ${pruned} clip(s) the script no longer uses`);
 
   stage("mixing");
   const mixed = await mixEpisode({ clips, files, outDir: dir, workDir: work, title: script.title, log });
