@@ -21,7 +21,10 @@ export type JsonRequest<T> = {
   schema: Record<string, unknown>;
   maxTokens: number;
   temperature?: number;
-  /** How much the model thinks first. Thinking uses up `maxTokens`. */
+  /**
+   * How much the model thinks on the first try. Thinking uses up `maxTokens`
+   * and can leave nothing for the answer, so later tries use "low".
+   */
   effort?: "low" | "medium";
   /**
    * Turn the reply into a result, or throw to have the model try again. The
@@ -74,7 +77,7 @@ export class GroqClient implements JsonModel {
     for (let attempt = 1; ; attempt += 1) {
       const last = attempt === CONTENT_TRIES;
       try {
-        const content = await this.complete(request, feedback);
+        const content = await this.complete(request, feedback, attempt === 1 ? request.effort ?? "low" : "low");
         return request.accept(JSON.parse(content), last);
       } catch (error) {
         if (error instanceof GroqError) throw error;
@@ -86,7 +89,7 @@ export class GroqClient implements JsonModel {
     }
   }
 
-  private async complete<T>(request: JsonRequest<T>, feedback: string): Promise<string> {
+  private async complete<T>(request: JsonRequest<T>, feedback: string, effort: "low" | "medium"): Promise<string> {
     const body = JSON.stringify({
       model: this.model,
       messages: [
@@ -96,7 +99,7 @@ export class GroqClient implements JsonModel {
       temperature: request.temperature ?? 0.4,
       max_completion_tokens: request.maxTokens,
       // Only the gpt-oss models take an effort level.
-      ...(this.model.startsWith("openai/gpt-oss") ? { reasoning_effort: request.effort ?? "low" } : {}),
+      ...(this.model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : {}),
       response_format: {
         type: "json_schema",
         json_schema: { name: request.name.replace(/\W+/g, "_"), strict: true, schema: request.schema },
