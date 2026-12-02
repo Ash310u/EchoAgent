@@ -81,9 +81,13 @@ flowchart LR
 
 Every finished step is saved in the episode folder: the text, each model
 answer, each clip. Running the folder again (`--resume`, or **Continue** on
-the page) skips everything that is done. This matters on Groq's free tier,
-which also has a daily token limit: a long paper can use it up, and the run
-stops with the time until it resets.
+the page) skips everything that is done.
+
+Groq's free tier also limits tokens per day, over a rolling window. When it
+is reached, the run waits by itself, up to 20 minutes per request
+(`GROQ_MAX_WAIT_MS` changes this), and says so in the log. If the wait would
+be longer, the run stops with the time until the reset; resume it then. One
+five-minute episode of a 30-page paper uses roughly 40,000 to 60,000 tokens.
 
 ## Limits
 
