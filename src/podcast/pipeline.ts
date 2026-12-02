@@ -100,7 +100,9 @@ export function createEpisode(config: Omit<EpisodeConfig, "createdAt">, root = p
   return dir;
 }
 
-export async function runEpisode(dir: string, options: RunOptions = {}): Promise<EpisodeResult> {
+export async function runEpisode(folder: string, options: RunOptions = {}): Promise<EpisodeResult> {
+  // ffmpeg reads the join list relative to its own folder, so paths must be absolute.
+  const dir = path.resolve(folder);
   const root = options.root ?? process.cwd();
   const log = options.log ?? (() => {});
   const stage = options.stage ?? (() => {});
