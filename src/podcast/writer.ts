@@ -1,6 +1,6 @@
 import path from "node:path";
 import { checkNotes, checkOutline, countWords, parseScene, sceneIssues, type SceneRules } from "./checks.js";
-import type { JsonModel } from "./groq.js";
+import { GroqError, type JsonModel } from "./groq.js";
 import {
   CONDENSE_SYSTEM, NOTES_SCHEMA, NOTES_SYSTEM, OUTLINE_SCHEMA,
   editorPrompt, editorSystem, notesPrompt, outlinePrompt, outlineSystem, scenePrompt, sceneSchema, sceneSystem,
@@ -24,6 +24,7 @@ const MAX_NOTE_CHARS = 12_000;
 export const SPOKEN_WORDS_PER_MINUTE = 160;
 const WORDS_PER_SCENE = 230;
 const CONTEXT_TURNS = 5;
+const MAX_COVERED = 20;
 
 export function planLength(minutes: number): { scenes: number; wordsPerScene: number } {
   const words = minutes * SPOKEN_WORDS_PER_MINUTE;
@@ -83,6 +84,7 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
       notes: sceneNotes,
       speakers,
       previous: turns.slice(-CONTEXT_TURNS),
+      covered: notes.filter(note => turns.some(turn => turn.sources.includes(note.id))).slice(-MAX_COVERED),
       words: rules.words,
     });
     const position = `${index + 1}/${outline.scenes.length}`;
@@ -101,7 +103,7 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
     });
     const written = await step<Turn[]>(file(`scene-${index + 1}`), async () => {
       log(`Checking scene ${position} against the notes`);
-      return model.json({
+      return model.json<Turn[]>({
         name: "edited scene",
         system: editorSystem(speakers),
         user: editorPrompt(brief, draft, sceneIssues(draft, rules)),
@@ -116,6 +118,11 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
           for (const issue of issues) log(`  Note: ${issue}`);
           return edited;
         },
+      }).catch(error => {
+        if (error instanceof GroqError) throw error;
+        // The draft already passed the hard checks; better than no episode.
+        log(`  The editor failed (${(error as Error).message}); keeping the draft of scene ${position}.`);
+        return draft;
       });
     });
     turns.push(...written);
