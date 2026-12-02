@@ -10,8 +10,11 @@ const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_ATTEMPTS = 8;
 const REQUEST_TIMEOUT_MS = 120_000;
-/** A longer wait means the daily allowance is used up. */
-const MAX_WAIT_MS = 3 * 60_000;
+/**
+ * Waits up to this long by itself. The free tier's daily token allowance is a
+ * rolling window, so a long run often only has to wait a few minutes.
+ */
+const MAX_WAIT_MS = Number(process.env.GROQ_MAX_WAIT_MS ?? 20 * 60_000);
 
 export type JsonRequest<T> = {
   /** Short name of the request, for messages and the schema. */
@@ -151,7 +154,9 @@ export class GroqClient implements JsonModel {
               "Resume the episode then: finished steps are kept."
           );
         }
-        await retry(response.status === 429 ? "rate limit" : `server error ${response.status}`, wait);
+        const which = message.match(/\((TPM|TPD|RPM|RPD)\)/)?.[1];
+        const label = { TPM: "tokens per minute", TPD: "tokens per day", RPM: "requests per minute", RPD: "requests per day" }[which ?? ""];
+        await retry(response.status === 429 ? `rate limit${label ? ` (${label})` : ""}` : `server error ${response.status}`, wait);
         continue;
       }
       throw new GroqError(`Groq error ${response.status}: ${message}`);
