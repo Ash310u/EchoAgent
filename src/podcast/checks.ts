@@ -52,16 +52,18 @@ export function checkOutline(value: unknown, notes: Note[], sceneCount: number, 
   return { title: reply.title.trim(), scenes: kept };
 }
 
-export type SceneCheck = {
+export type SceneRules = {
   scene: number;
   speakers: Speaker[];
   notes: Note[];
   words: number;
-  last: boolean;
+  /** The first scene has to introduce the speakers. */
+  opening: boolean;
 };
 
-export function checkScene(value: unknown, options: SceneCheck): Turn[] {
-  const { speakers, notes, words, last } = options;
+/** Turn a reply into usable turns; throws when that is impossible. */
+export function parseScene(value: unknown, rules: SceneRules): Turn[] {
+  const { speakers, notes } = rules;
   const ids = new Set(speakers.map(speaker => speaker.id));
   const known = new Set(notes.map(note => note.id));
   const reply = (value as { turns?: Turn[] }).turns;
@@ -78,26 +80,47 @@ export function checkScene(value: unknown, options: SceneCheck): Turn[] {
       text: /[.!?]["']?$/.test(text) ? text : `${text.replace(/[,;:\s-]+$/, "")}.`,
       energy: Number.isFinite(energy) ? Math.min(0.8, Math.max(0.3, energy)) : 0.5,
       sources: (Array.isArray(raw.sources) ? raw.sources : []).filter(id => known.has(id)),
-      scene: options.scene,
+      scene: rules.scene,
     });
   }
   if (turns.length === 0) throw new Error("The scene has no spoken lines.");
-
   const silent = speakers.filter(speaker => !turns.some(turn => turn.speaker === speaker.id));
   if (silent.length) throw new Error(`Every speaker must talk; ${silent.map(speaker => speaker.id).join(", ")} said nothing.`);
-  if (!turns.some(turn => turn.sources.length > 0)) {
-    throw new Error(`No turn names its sources. Use note ids such as ${notes[0]?.id}.`);
-  }
-
-  if (!last) {
-    const total = turns.reduce((sum, turn) => sum + countWords(turn.text), 0);
-    if (total < words * 0.7) throw new Error(`The scene has only ${total} words; write about ${words}.`);
-    if (total > words * 1.5) throw new Error(`The scene has ${total} words; write about ${words}.`);
-    const long = turns.find(turn => countWords(turn.text) > MAX_TURN_WORDS);
-    if (long) throw new Error(`A turn is longer than ${MAX_TURN_WORDS} words ("${long.text.slice(0, 40)}…"). Let others react.`);
-    // Very short lines make the voice engine ramble.
-    const short = turns.find(turn => countWords(turn.text) < MIN_TURN_WORDS);
-    if (short) throw new Error(`"${short.text}" is too short. Write at least 4 words in every turn.`);
-  }
   return turns;
+}
+
+/** Characters and notation a voice cannot say. */
+const UNSPEAKABLE = /[=^√∑∈≤≥<>~|{}\\/·×±²³ᵀ₀-₉]|https?:|\b[A-Za-z]\(|\b[a-z]+_[a-z]+\b/u;
+const STOCK_OPENING = /^(?:exactly|absolutely|great question|good question|that's fascinating|fascinating|got it)\b/i;
+
+/** Problems in a scene that the editor should fix. An empty list means it passes. */
+export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
+  const issues: string[] = [];
+  const quote = (turn: Turn) => `"${turn.text.length > 50 ? `${turn.text.slice(0, 50)}…` : turn.text}"`;
+
+  const total = turns.reduce((sum, turn) => sum + countWords(turn.text), 0);
+  if (total < rules.words * 0.7) issues.push(`The scene has only ${total} words; aim for about ${rules.words}.`);
+  if (total > rules.words * 1.35) issues.push(`The scene has ${total} words; cut it to about ${rules.words}.`);
+
+  for (const turn of turns) {
+    const words = countWords(turn.text);
+    if (words > MAX_TURN_WORDS) issues.push(`${quote(turn)} is longer than ${MAX_TURN_WORDS} words; let others react.`);
+    // Very short lines make the voice engine ramble.
+    if (words < MIN_TURN_WORDS) issues.push(`${quote(turn)} is too short; write at least 4 words.`);
+    const symbol = turn.text.match(UNSPEAKABLE);
+    if (symbol) issues.push(`${quote(turn)} contains "${symbol[0]}", which cannot be spoken; say the idea in words.`);
+    if (STOCK_OPENING.test(turn.text)) issues.push(`${quote(turn)} opens with a stock phrase; react to the content instead.`);
+  }
+  if (!turns.some(turn => turn.sources.length > 0)) issues.push(`No turn names its sources, such as ${rules.notes[0]?.id}.`);
+
+  const sameTwice = turns.some((turn, index) => index > 0 && turns[index - 1].speaker === turn.speaker);
+  if (turns.length >= 8 && !sameTwice) {
+    issues.push("The speakers strictly alternate; let one person speak in two turns in a row once, with a new thought in the second.");
+  }
+  if (rules.opening) {
+    const spoken = turns.map(turn => turn.text).join(" ").toLowerCase();
+    const missing = rules.speakers.filter(speaker => !spoken.includes(speaker.name.toLowerCase()));
+    if (missing.length) issues.push(`The opening never says the name ${missing.map(speaker => speaker.name).join(" or ")}.`);
+  }
+  return issues;
 }

@@ -1,9 +1,9 @@
 import path from "node:path";
-import { checkNotes, checkOutline, checkScene, countWords } from "./checks.js";
+import { checkNotes, checkOutline, countWords, parseScene, sceneIssues, type SceneRules } from "./checks.js";
 import type { JsonModel } from "./groq.js";
 import {
   CONDENSE_SYSTEM, NOTES_SCHEMA, NOTES_SYSTEM, OUTLINE_SCHEMA,
-  notesPrompt, outlinePrompt, outlineSystem, scenePrompt, sceneSchema, sceneSystem,
+  editorPrompt, editorSystem, notesPrompt, outlinePrompt, outlineSystem, scenePrompt, sceneSchema, sceneSystem,
 } from "./prompts.js";
 import type { SourceDocument } from "./source.js";
 import { step } from "./store.js";
@@ -11,7 +11,8 @@ import { chunkText } from "./text.js";
 import type { Note, Outline, Script, Speaker, Turn } from "./types.js";
 
 /**
- * Turns a document into dialogue: document → notes → outline → scenes.
+ * Turns a document into dialogue: document → notes → outline → scenes,
+ * where each scene is drafted and then fact-checked by an editor pass.
  *
  * Sizes are chosen so that prompt and reply together stay below the 8,000
  * tokens a minute of Groq's free tier (one token is about four characters).
@@ -68,25 +69,53 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
   const turns: Turn[] = [];
   for (const [index, scene] of outline.scenes.entries()) {
     const sceneNotes = notes.filter(note => scene.noteIds.includes(note.id));
-    const written = await step<Turn[]>(file(`scene-${index + 1}`), async () => {
-      log(`Writing scene ${index + 1}/${outline.scenes.length}: ${scene.title}`);
+    const rules: SceneRules = {
+      scene: index,
+      speakers,
+      notes: sceneNotes,
+      words: length.wordsPerScene,
+      opening: index === 0,
+    };
+    const brief = scenePrompt({
+      documentTitle: title,
+      outline,
+      index,
+      notes: sceneNotes,
+      speakers,
+      previous: turns.slice(-CONTEXT_TURNS),
+      words: rules.words,
+    });
+    const position = `${index + 1}/${outline.scenes.length}`;
+
+    const draft = await step<Turn[]>(file(`scene-${index + 1}-draft`), async () => {
+      log(`Writing scene ${position}: ${scene.title}`);
       return model.json({
         name: "scene",
         system: sceneSystem(speakers),
-        user: scenePrompt({
-          documentTitle: title,
-          outline,
-          index,
-          notes: sceneNotes,
-          speakers,
-          previous: turns.slice(-CONTEXT_TURNS),
-          words: length.wordsPerScene,
-        }),
+        user: brief,
         schema: sceneSchema(speakers),
         maxTokens: 3000,
         temperature: 0.8,
-        accept: (value, last) =>
-          checkScene(value, { scene: index, speakers, notes: sceneNotes, words: length.wordsPerScene, last }),
+        accept: value => parseScene(value, rules),
+      });
+    });
+    const written = await step<Turn[]>(file(`scene-${index + 1}`), async () => {
+      log(`Checking scene ${position} against the notes`);
+      return model.json({
+        name: "edited scene",
+        system: editorSystem(speakers),
+        user: editorPrompt(brief, draft, sceneIssues(draft, rules)),
+        schema: sceneSchema(speakers),
+        maxTokens: 4000,
+        temperature: 0.3,
+        effort: "medium",
+        accept: (value, last) => {
+          const edited = parseScene(value, rules);
+          const issues = sceneIssues(edited, rules);
+          if (issues.length && !last) throw new Error(issues.join(" "));
+          for (const issue of issues) log(`  Note: ${issue}`);
+          return edited;
+        },
       });
     });
     turns.push(...written);
