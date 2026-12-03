@@ -47,7 +47,7 @@ Drop small details and repetition. Add nothing new. Set "title" to an empty stri
 
 export const OUTLINE_SCHEMA = object({
   title: string,
-  scenes: list(object({ title: string, goal: string, mood: string, noteIds: list(string) })),
+  scenes: list(object({ title: string, goal: string, mood: string, banter: string, noteIds: list(string) })),
 });
 
 export function outlineSystem(scenes: number): string {
@@ -60,6 +60,7 @@ Plan exactly ${scenes} scenes that build on each other:
 - Give each scene 3 to 7 note ids. Use a note in only one scene. Leave out notes that are not interesting.
 - "goal" says in one or two sentences what the listener should understand, and what the speakers can honestly question or disagree about.
 - "mood" gives the scene its place in the episode's highs and lows, in a few words such as "curious and teasing", "fast and excited", "tense, a real disagreement", "slow and thoughtful". Neighbouring scenes have different moods. Put the biggest high, the most surprising result, in the middle or later, and a quieter, reflective moment before the ending.
+- "banter" is one concrete idea for the scene's light moment, drawn from its notes: who makes which joke, tease or funny comparison, and how the other reacts. A callback to an earlier scene's joke is welcome. Use an empty string if the episode should stay serious.
 - "title" of the episode is short and catchy but true.
 
 Use only facts from the notes.`;
@@ -101,10 +102,17 @@ Make it fun to listen to, like friends who enjoy the topic and each other:
 - A joke never adds a fact. It is clearly a joke, and the facts around it stay exactly as the notes say.
 - The others react to a joke the way people do: they laugh, tease back, play along for a line, or groan, then carry on.
 - Let the energy rise and fall within the scene and match the scene's mood: a quick, excited back and forth around a surprise, then a slower, quieter beat to let it sink in.
+- Build each light moment from the brief's "Light moment" idea. A joke is a setup and a punchline in someone's turn; the laugh is the reaction in the next turn, followed by a tease back or a quick return to the topic.
 ${
   style.tags
     ? `- The voice engine performs these sound tags written in the text: ${tags}. Put a laugh where a real person would laugh: usually at the very start of the reply to a joke, like "[laugh] Okay, that is fair.", sometimes right after one's own joke. Use [sigh] for mock despair, [gasp] for real surprise, and [happy], [surprised] or [sarcastic] at the start of a sentence to colour it.
-- Every scene has at least one [laugh] or [chuckle]. Use about one tag for every four turns and at most one in a turn. No other text in square brackets.`
+- A laugh is always a reaction to something funny. Never put a laugh after a plain fact or at the end of an explanation. No laugh at the end of a turn unless that same turn just made a joke.
+- Every scene has at least one [laugh] or [chuckle]. Use about one tag for every four turns and at most one in a turn. No other text in square brackets.
+
+The shape of a light moment (an example of the form only; never reuse its words or topic):
+A: "So the robot read every cookbook ever written and still burned the toast."
+B: "[laugh] Honestly, relatable. But the reason it burned is the interesting part."
+A: "[sigh] Of course it is. Go on, ruin the joke with science."`
     : "- The voice cannot laugh, so show the fun in the words of the reply instead."
 }`;
 }
@@ -215,7 +223,7 @@ Episode: ${outline.title}
 All scenes: ${outline.scenes.map((item, i) => `${i + 1}. ${item.title}`).join("; ")}
 
 Write scene ${index + 1}: ${scene.title}
-Goal: ${scene.goal}${scene.mood ? `\nMood: ${scene.mood}` : ""}
+Goal: ${scene.goal}${scene.mood ? `\nMood: ${scene.mood}` : ""}${input.playful && scene.banter ? `\nLight moment: ${scene.banter}` : ""}
 ${position}
 
 Length: about ${input.words} words in total. Every speaker talks at least once.

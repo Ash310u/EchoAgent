@@ -14,8 +14,11 @@ export type Speaker = {
 /** One fact taken from the document. */
 export type Note = { id: string; text: string };
 
-/** `mood` sets the scene's place in the episode's highs and lows. */
-export type Scene = { title: string; goal: string; mood: string; noteIds: string[] };
+/**
+ * `mood` sets the scene's place in the episode's highs and lows; `banter` is
+ * the planned light moment (playful tone only).
+ */
+export type Scene = { title: string; goal: string; mood: string; banter?: string; noteIds: string[] };
 
 export type Outline = { title: string; scenes: Scene[] };
 
