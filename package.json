@@ -14,7 +14,8 @@
     "voice:setup": "node tools/run-installer.mjs voice",
     "podcast": "tsx src/podcast/cli.ts",
     "check": "tsc --noEmit -p tsconfig.check.json",
-    "test": "node --import tsx --test \"tests/**/*.test.ts\""
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "podcast:style": "tsx src/podcast/style-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
