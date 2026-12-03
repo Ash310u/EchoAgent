@@ -8,7 +8,7 @@ import {
 import type { SourceDocument } from "./source.js";
 import { step } from "./store.js";
 import { chunkText } from "./text.js";
-import type { Note, Outline, Script, Speaker, Turn } from "./types.js";
+import type { Note, Outline, Script, ScriptStyle, Speaker, Turn } from "./types.js";
 
 /**
  * Turns a document into dialogue: document → notes → outline → scenes,
@@ -39,6 +39,8 @@ export type WriteOptions = {
   speakers: Speaker[];
   minutes: number;
   model: JsonModel;
+  /** Tone and whether the voice can perform sound tags; serious and none by default. */
+  style?: ScriptStyle;
   /** Finished steps are saved here and reused. */
   workDir: string;
   log?: (message: string) => void;
@@ -46,6 +48,8 @@ export type WriteOptions = {
 
 export async function writeScript(options: WriteOptions): Promise<Script> {
   const { source, speakers, model, workDir } = options;
+  const style: ScriptStyle = options.style ?? { tone: "serious", tags: false };
+  const playful = style.tone === "playful";
   const log = options.log ?? (() => {});
   const file = (name: string) => path.join(workDir, `${name}.json`);
 
@@ -76,6 +80,7 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
       notes: sceneNotes,
       words: length.wordsPerScene,
       opening: index === 0,
+      style,
     };
     const brief = scenePrompt({
       documentTitle: title,
@@ -86,6 +91,7 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
       previous: turns.slice(-CONTEXT_TURNS),
       covered: notes.filter(note => turns.some(turn => turn.sources.includes(note.id))).slice(-MAX_COVERED),
       words: rules.words,
+      playful,
     });
     const position = `${index + 1}/${outline.scenes.length}`;
 
@@ -93,11 +99,12 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
       log(`Writing scene ${position}: ${scene.title}`);
       return model.json({
         name: "scene",
-        system: sceneSystem(speakers),
+        system: sceneSystem(speakers, style),
         user: brief,
         schema: sceneSchema(speakers),
         maxTokens: 3000,
-        temperature: 0.8,
+        // A little more surprise for the jokes.
+        temperature: playful ? 0.9 : 0.8,
         accept: value => parseScene(value, rules),
       });
     });
@@ -105,7 +112,7 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
       log(`Checking scene ${position} against the notes`);
       return model.json<Turn[]>({
         name: "edited scene",
-        system: editorSystem(speakers),
+        system: editorSystem(speakers, style),
         user: editorPrompt(brief, draft, sceneIssues(draft, rules)),
         schema: sceneSchema(speakers),
         maxTokens: 4000,

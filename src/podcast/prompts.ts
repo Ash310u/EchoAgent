@@ -1,4 +1,5 @@
-import type { Note, Outline, Speaker, Turn } from "./types.js";
+import { SOUND_TAGS } from "./tags.js";
+import type { Note, Outline, ScriptStyle, Speaker, Turn } from "./types.js";
 
 /** Every prompt and reply shape used to write an episode. */
 
@@ -46,7 +47,7 @@ Drop small details and repetition. Add nothing new. Set "title" to an empty stri
 
 export const OUTLINE_SCHEMA = object({
   title: string,
-  scenes: list(object({ title: string, goal: string, noteIds: list(string) })),
+  scenes: list(object({ title: string, goal: string, mood: string, noteIds: list(string) })),
 });
 
 export function outlineSystem(scenes: number): string {
@@ -58,6 +59,7 @@ Plan exactly ${scenes} scenes that build on each other:
 - Notes from different parts of the document may repeat the same fact. Put each fact in one scene only.
 - Give each scene 3 to 7 note ids. Use a note in only one scene. Leave out notes that are not interesting.
 - "goal" says in one or two sentences what the listener should understand, and what the speakers can honestly question or disagree about.
+- "mood" gives the scene its place in the episode's highs and lows, in a few words such as "curious and teasing", "fast and excited", "tense, a real disagreement", "slow and thoughtful". Neighbouring scenes have different moods. Put the biggest high, the most surprising result, in the middle or later, and a quieter, reflective moment before the ending.
 - "title" of the episode is short and catchy but true.
 
 Use only facts from the notes.`;
@@ -88,7 +90,27 @@ export function sceneSchema(speakers: Speaker[]): Record<string, unknown> {
   });
 }
 
-export function sceneSystem(speakers: Speaker[]): string {
+const SERIOUS: ScriptStyle = { tone: "serious", tags: false };
+
+/** Jokes, laughter and a moving energy; only for the playful tone. */
+function playfulRules(style: ScriptStyle): string {
+  const tags = SOUND_TAGS.map(tag => `[${tag}]`).join(", ");
+  return `
+Make it fun to listen to, like friends who enjoy the topic and each other:
+- Give every scene two or three light moments: a playful joke, gentle teasing between the speakers, a funny everyday comparison, a witty understatement, or a mock-dramatic reaction to a result. The humour comes from the topic or the conversation itself.
+- A joke never adds a fact. It is clearly a joke, and the facts around it stay exactly as the notes say.
+- The others react to a joke the way people do: they laugh, tease back, play along for a line, or groan, then carry on.
+- Let the energy rise and fall within the scene and match the scene's mood: a quick, excited back and forth around a surprise, then a slower, quieter beat to let it sink in.
+${
+  style.tags
+    ? `- The voice engine performs these sound tags written in the text: ${tags}. Put a laugh where a real person would laugh: usually at the very start of the reply to a joke, like "[laugh] Okay, that is fair.", sometimes right after one's own joke. Use [sigh] for mock despair, [gasp] for real surprise, and [happy], [surprised] or [sarcastic] at the start of a sentence to colour it.
+- Every scene has at least one [laugh] or [chuckle]. Use about one tag for every four turns and at most one in a turn. No other text in square brackets.`
+    : "- The voice cannot laugh, so show the fun in the words of the reply instead."
+}`;
+}
+
+export function sceneSystem(speakers: Speaker[], style: ScriptStyle = SERIOUS): string {
+  const playful = style.tone === "playful";
   return `You write the dialogue of a podcast in which ${speakers.length} people discuss a document. A voice engine speaks every line exactly as you write it.
 
 Speakers:
@@ -101,7 +123,7 @@ Make it a real conversation, not a lecture cut into pieces:
 - The listener is smart but new to the field. Explain each technical word and each score the first time it appears, and say whether higher or lower is better. Pick a few ideas and make them clear instead of listing every detail.
 - Use an everyday comparison where it helps, and make sure it fits the facts.
 - Avoid stock phrases such as "Great question", "Absolutely", "Exactly" and "That's fascinating". Use names rarely, and never as a way to start every turn.
-
+${playful ? playfulRules(style) : ""}
 Be accurate:
 - Every fact and number must come from the notes. If the notes do not say something, the speakers do not know it and may say so.
 - Do not turn a result on one test into a general claim.
@@ -109,12 +131,16 @@ Be accurate:
 - "sources" lists the ids of the notes a turn relies on. Use an empty list only when a turn states no fact from the document.
 
 Write for the ear:
-- Plain spoken English with contractions. Full sentences with normal punctuation, and at least 4 words in every turn.
+- Plain spoken English with contractions. Full sentences with normal punctuation, and at least ${playful ? "3" : "4"} words in every turn.
 - Write numbers as they are spoken: "twenty eight point four", "three and a half days", "ninety percent".
-- No symbols, formulas, markdown, links, citations, emoji, stage directions, sound effects, or filler sounds such as "hmm", "uh" or "haha".
+- No symbols, formulas, markdown, links, citations, emoji, stage directions, ${style.tags ? "or filler sounds written as words such as \"hmm\", \"uh\" or \"haha\"; laughter is a sound tag" : "sound effects, or filler sounds such as \"hmm\", \"uh\" or \"haha\""}.
 - Never read out a formula, a variable name such as Q, K or d model, or notation such as "O of n". Say what the idea does and why it helps, in everyday words.
 - Write acronyms in capitals, and say what they mean the first time. Write shorthand such as "seq2seq" out in full words.
-- "energy" is 0.3 for calm, 0.5 for normal, 0.7 for surprised or excited. Most turns are between 0.4 and 0.6.`;
+${
+  playful
+    ? `- "energy" is how the line is delivered: 0.2 quiet and thoughtful, 0.35 calm, 0.5 normal, 0.7 excited or amused, 0.9 laughing or amazed. Use the whole range: every scene has turns at 0.7 or more and at 0.35 or less, and the energy follows the conversation instead of staying in the middle.`
+    : `- "energy" is 0.3 for calm, 0.5 for normal, 0.7 for surprised or excited. Most turns are between 0.4 and 0.6.`
+}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -122,7 +148,7 @@ Write for the ear:
 /* ------------------------------------------------------------------ */
 
 /** The editor replaces a human review, so it follows every writing rule too. */
-export function editorSystem(speakers: Speaker[]): string {
+export function editorSystem(speakers: Speaker[], style: ScriptStyle = SERIOUS): string {
   return `You are the fact checker and final editor of a podcast. Nobody reads the script after you. Return the complete corrected scene, not comments.
 
 First check every turn against the notes, word by word:
@@ -133,9 +159,13 @@ First check every turn against the notes, word by word:
 - A plain definition of a common technical word is allowed. So is an everyday comparison that claims nothing new.
 - Correct "sources" so that it lists the notes each turn relies on.
 
-Then fix every listed problem, and keep or improve the natural back and forth. Keep turns that are already good. These were the rules for the writer:
+Then fix every listed problem, and keep or improve the natural back and forth. Keep turns that are already good.${
+    style.tone === "playful"
+      ? " Keep the jokes, teasing and laughter, and the rise and fall of the energy: a fact checker who removes the fun has failed too. Only a joke that states something untrue about the document must change, and then rewrite it into a true joke rather than deleting it."
+      : ""
+  } These were the rules for the writer:
 
-${sceneSystem(speakers)}`;
+${sceneSystem(speakers, style)}`;
 }
 
 export function editorPrompt(brief: string, draft: Turn[], issues: string[]): string {
@@ -162,6 +192,7 @@ export type ScenePromptInput = {
   /** Facts that earlier scenes already told the listener. */
   covered: Note[];
   words: number;
+  playful?: boolean;
 };
 
 export function scenePrompt(input: ScenePromptInput): string {
@@ -175,7 +206,7 @@ export function scenePrompt(input: ScenePromptInput): string {
       ? `This is the opening. Start with a hook about why this matters, not with a greeting. Then have the speakers say their names (${speakers.map(speaker => speaker.name).join(", ")}) and name the document.`
       : "Continue straight from the last lines. Do not greet, introduce anyone again, or repeat what was already explained.",
     final
-      ? "This is the ending. Finish with one clear takeaway and a short goodbye."
+      ? `This is the ending. Finish with one clear takeaway and a short goodbye${input.playful ? ", with a last bit of banter" : ""}.`
       : "Do not wrap up or say goodbye. The conversation goes on after this scene.",
   ].join("\n");
 
@@ -184,7 +215,7 @@ Episode: ${outline.title}
 All scenes: ${outline.scenes.map((item, i) => `${i + 1}. ${item.title}`).join("; ")}
 
 Write scene ${index + 1}: ${scene.title}
-Goal: ${scene.goal}
+Goal: ${scene.goal}${scene.mood ? `\nMood: ${scene.mood}` : ""}
 ${position}
 
 Length: about ${input.words} words in total. Every speaker talks at least once.

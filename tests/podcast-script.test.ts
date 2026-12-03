@@ -5,8 +5,9 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import { checkOutline, cleanSpokenText, countWords, parseScene, sceneIssues, type SceneRules } from "../src/podcast/checks.js";
 import { GroqClient, retryDelayMs, type JsonRequest, type JsonModel } from "../src/podcast/groq.js";
+import { editorSystem, outlineSystem, scenePrompt, sceneSystem } from "../src/podcast/prompts.js";
 import { planLength, writeScript } from "../src/podcast/writer.js";
-import type { Note, Speaker, Turn } from "../src/podcast/types.js";
+import type { Note, ScriptStyle, Speaker, Turn } from "../src/podcast/types.js";
 
 const speakers: Speaker[] = [
   { id: "S1", name: "Ashu", voice: "ashu", role: "host" },
@@ -30,7 +31,7 @@ describe("script checks", () => {
     ] }, rules);
     assert.equal(turns.length, 2);
     assert.equal(turns[0].text, "So what does it do.");
-    assert.equal(turns[0].energy, 0.8);
+    assert.equal(turns[0].energy, 0.9);
     assert.deepEqual(turns[0].sources, ["N1"]);
     assert.throws(() => parseScene({ turns: [{ speaker: "S3", text: "Hi there everyone", energy: 0.5, sources: [] }] }, rules), /not a speaker/);
     assert.throws(() => parseScene({ turns: [{ speaker: "S1", text: "Only one person talks", energy: 0.5, sources: [] }] }, rules), /S2 said nothing/);
@@ -52,6 +53,52 @@ describe("script checks", () => {
     const alternating = Array.from({ length: 8 }, (_, i) => turn(i % 2 ? "S2" : "S1", "A perfectly normal sentence of words.", ["N1"]));
     assert.match(sceneIssues(alternating, { ...rules, words: 48 }).join(), /strictly alternate/);
     assert.match(sceneIssues(alternating, { ...rules, words: 48, opening: true }).join(), /never says the name Ashu or Alex/);
+  });
+
+  test("with Turbo, sound tags stay and written laughs become tags", () => {
+    assert.equal(cleanSpokenText("(laughs) Okay, [Chuckle] fine. [applause] Really (sighs).", true), "[laugh] Okay, [chuckle] fine. Really [sigh].");
+    assert.equal(countWords("[laugh] Okay, fine."), 2);
+    const [line] = parseScene({ turns: [
+      { speaker: "S1", text: "[laugh] Okay, that one got me.", energy: 0.8, sources: [] },
+      { speaker: "S2", text: "It was a good one.", energy: 0.5, sources: [] },
+    ] }, { ...rules, style: { tone: "playful", tags: true } });
+    assert.equal(line.text, "[laugh] Okay, that one got me.");
+    const [plain] = parseScene({ turns: [
+      { speaker: "S1", text: "[laugh] Okay, that one got me.", energy: 0.8, sources: [] },
+      { speaker: "S2", text: "It was a good one.", energy: 0.5, sources: [] },
+    ] }, rules);
+    assert.equal(plain.text, "Okay, that one got me.");
+  });
+
+  test("a playful scene must laugh, move its energy, and not overdo the tags", () => {
+    const playful: SceneRules = { ...rules, words: 48, style: { tone: "playful", tags: true } };
+    const flat = Array.from({ length: 8 }, (_, i) => turn(i % 3 ? "S2" : "S1", "A perfectly normal sentence of words.", ["N1"]));
+    const issues = sceneIssues([...flat, turn("S1", "Haha, that is funny though.")], playful).join("\n");
+    assert.match(issues, /energy stays flat/);
+    assert.match(issues, /Nobody laughs/);
+    assert.match(issues, /writes laughter as a word/);
+
+    const lively = flat.map((item, i) => ({ ...item, energy: i === 2 ? 0.85 : i === 5 ? 0.3 : 0.5 }));
+    lively[3] = { ...lively[3], text: "[laugh] Okay, a perfectly normal sentence." };
+    assert.equal(sceneIssues(lively, playful).filter(issue => /flat|laughs|tags/.test(issue)).length, 0);
+
+    const tagged = lively.map(item => ({ ...item, text: `[chuckle] ${item.text.replace(/^\[laugh\] /, "")}` }));
+    assert.match(sceneIssues(tagged, playful).join(), /sound tags in 8 turns/);
+    assert.equal(sceneIssues(flat, rules).filter(issue => /flat|laughs/.test(issue)).length, 0);
+  });
+
+  test("prompts ask for jokes and tags only when the tone and voice allow them", () => {
+    const withTags: ScriptStyle = { tone: "playful", tags: true };
+    const noTags: ScriptStyle = { tone: "playful", tags: false };
+    assert.match(sceneSystem(speakers, withTags), /\[laugh\]/);
+    assert.match(sceneSystem(speakers, withTags), /light moments/);
+    assert.doesNotMatch(sceneSystem(speakers, noTags), /\[chuckle\]/);
+    assert.match(sceneSystem(speakers, noTags), /light moments/);
+    assert.doesNotMatch(sceneSystem(speakers), /light moments|\[laugh\]/);
+    assert.match(editorSystem(speakers, withTags), /removes the fun has failed/);
+    assert.match(outlineSystem(3), /"mood"/);
+    const outline = { title: "T", scenes: [{ title: "A", goal: "g", mood: "fast and excited", noteIds: ["N1"] }] };
+    assert.match(scenePrompt({ documentTitle: "D", outline, index: 0, notes, speakers, previous: [], covered: [], words: 100 }), /Mood: fast and excited/);
   });
 
   test("the outline drops unknown and repeated notes", () => {
