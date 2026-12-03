@@ -1,0 +1,159 @@
+{
+  "name": "rogan",
+  "createdAt": "2026-12-03T09:47:36.386Z",
+  "sources": [
+    {
+      "title": "Physicist Sean Carroll Explains Parallel Universes to Joe Rogan",
+      "url": "https://www.youtube.com/watch?v=1_ZsDBMPQMI",
+      "durationSec": 1303
+    },
+    {
+      "title": "The Latest Developments in Age Reversal Research",
+      "url": "https://www.youtube.com/watch?v=rs8cachl7v0",
+      "durationSec": 806
+    },
+    {
+      "title": "NDT Explains the Significance of Van Gogh's The Starry Night | Joe Rogan",
+      "url": "https://www.youtube.com/watch?v=n5ptHumXFuQ",
+      "durationSec": 410
+    },
+    {
+      "title": "Brian Greene and Joe Rogan: Consciousness and Psychedelics",
+      "url": "https://www.youtube.com/watch?v=JMYi5j7vZ6A",
+      "durationSec": 878
+    },
+    {
+      "title": "OpenAI Bots Hacked Hugging Face Without Human Input: Former Researcher Details the Incident",
+      "url": "https://www.youtube.com/watch?v=hkbv4ILw_II",
+      "durationSec": 1041
+    },
+    {
+      "title": "What Is Happening in the Brain During a DMT Trip?",
+      "url": "https://www.youtube.com/watch?v=fcdItgUjZnY",
+      "durationSec": 838
+    }
+  ],
+  "stats": {
+    "episodes": 6,
+    "minutes": 87.9,
+    "turnsPerMinute": 4.2,
+    "hostWordShare": 0.28,
+    "host": {
+      "medianWords": 11,
+      "p90Words": 68,
+      "questionRate": 0.33,
+      "reactionRate": 0.28,
+      "riffRate": 0.19
+    },
+    "guest": {
+      "medianWords": 25,
+      "p90Words": 155
+    },
+    "hostMarkers": {
+      "you know": 0.36,
+      "like": 2.41,
+      "I mean": 0.18,
+      "man / dude": 0,
+      "crazy / wild / insane": 0.14,
+      "what if / imagine": 0,
+      "right?": 0.16
+    }
+  },
+  "hostMoves": {
+    "basic_question": 0.2,
+    "weird_question": 0.02,
+    "practical_question": 0.05,
+    "challenge": 0.02,
+    "reaction": 0.33,
+    "riff": 0.09,
+    "joke": 0.05,
+    "summary": 0.08,
+    "personal_story": 0.07,
+    "steer": 0.01,
+    "other": 0.09
+  },
+  "guestMoves": {
+    "explanation": 0.56,
+    "analogy": 0.03,
+    "story": 0.15,
+    "number": 0.03,
+    "hedge": 0.03,
+    "joke": 0.02,
+    "agreement": 0.12,
+    "other": 0.06
+  },
+  "patterns": [
+    "The host frequently asks short, direct questions that push the guest to clarify basic concepts.",
+    "When the guest gives a dense explanation, the host reacts with brief amazement or confusion to keep the tone lively.",
+    "The host intersperses odd or speculative \"what‑if\" questions that stretch the topic into everyday life.",
+    "Jokes and light‑hearted remarks are used by the host to break tension and transition between technical segments.",
+    "The host often asks the guest to simplify or use analogies, prompting clearer, more accessible explanations.",
+    "The host often interjects short reactions to keep momentum.",
+    "He asks clear, basic questions whenever the discussion gets abstract.",
+    "He frequently steers the conversation back when it wanders.",
+    "He uses quirky jokes or playful comments to lighten dense topics.",
+    "He prompts the guest to simplify ideas with analogies or everyday comparisons.",
+    "The host repeatedly asks basic clarification questions to keep the conversation grounded.",
+    "He often reacts with short expressions of amazement or disbelief, prompting the guest to elaborate.",
+    "He inserts personal anecdotes or wild hypothetical scenarios to push the guest toward more imaginative explanations.",
+    "He shifts the discussion toward practical implications or future technologies, steering the talk back to everyday relevance.",
+    "He uses brief challenges or skeptical prompts that force the guest to justify or expand their claims.",
+    "The host often reacts with short amazement or agreement to keep the energy flowing.",
+    "He frequently asks wild or philosophical what‑ifs that push the guest toward abstract explanations.",
+    "When the guest drifts into jargon, the host steers back with a plain‑language summary or personal anecdote.",
+    "Both speakers sprinkle jokes and playful asides to lighten dense psychedelic talk.",
+    "The host repeatedly challenges the guest’s past reticence, prompting deeper personal stories.",
+    "The host often interjects with brief reactions or confirmations after the guest’s longer explanations.",
+    "He repeatedly asks straightforward, factual questions to keep the conversation grounded and to draw out details.",
+    "When the discussion drifts, he steers it back toward regulatory or practical implications, linking abstract ideas to real‑world actions.",
+    "He inserts short, unrelated promotional lines that break the flow but serve as a reset before returning to the main topic.",
+    "The host frequently asks for clarification or concrete numbers, prompting the guest to provide analogies, stories, or specific figures.",
+    "The host frequently reacts with short exclamations to keep energy high.",
+    "He repeatedly asks for clarification of jargon, turning technical terms into basic questions.",
+    "He often restates the guest’s point in plain language, acting as a summary bridge.",
+    "The host uses surprise or awe statements to highlight absurd or dramatic details.",
+    "He nudges the conversation back to core concepts by asking what a term actually means.",
+    "The host repeatedly opens sections with straightforward questions to prompt the guest’s explanations.",
+    "He interjects short reactions (e.g., “yeah”, “right”) to keep the flow lively and show engagement.",
+    "He often shifts to personal anecdotes or riffing, linking the abstract topic to everyday experiences.",
+    "When the guest mentions technical details, the host asks clarifying practical questions (e.g., method of ingestion).",
+    "He uses analogies or simple explanations to bridge complex scientific ideas to lay‑person concepts.",
+    "The host frequently interjects with short reactions to keep the energy high.",
+    "He habitually asks basic, open‑ended questions that prompt the guest to elaborate.",
+    "Occasionally he throws in odd or whimsical questions to shift the tone.",
+    "He often restates or summarizes the guest’s point in simpler language.",
+    "Light jokes are sprinkled throughout to keep the conversation playful.",
+    "The host frequently reacts with short amazed or skeptical interjections to keep energy high.",
+    "Odd or exaggerated “what‑if” questions are used to push the guest toward vivid explanations.",
+    "The host often asks the guest to simplify complex science into everyday analogies or analogical stories.",
+    "Jokes and pop‑culture references are sprinkled throughout to keep the tone light.",
+    "The host repeatedly circles back to practical implications for ordinary people, prompting the guest to explain real‑world impact.",
+    "The host frequently injects hyper‑energetic jokes or exaggerated statements to keep the tone lively.",
+    "He often asks short, direct questions that push the guest to clarify technical details in plain language.",
+    "When the guest mentions futuristic tech, the host jumps to wild what‑if scenarios about sports or super‑soldiers.",
+    "He reacts with brief exclamations (e.g., “Wow”, “Oh I’m sure”) to signal surprise and keep momentum.",
+    "The host regularly steers the conversation back to practical implications for everyday people."
+  ],
+  "rules": [
+    "Keep the overall turn rate around 4 turns per minute, with the host speaking about 28 % of the words and the guest about 72 %.",
+    "About one‑third of host turns should be short reactions (1‑2 words, e.g., “wow”, “right?”) that follow a guest explanation.",
+    "Roughly 20 % of host turns are basic questions, 5 % practical questions, and 2 % each for weird questions and challenges; keep them concise (median ~11 words).",
+    "Host riffs (≈9 % of turns) should be brief, playful extensions of the previous point, using filler markers like “like” (average 2.4 per turn) and occasional “crazy/wild”.",
+    "Guest explanations should average 25 words, with the longest (90th percentile) not exceeding 155 words; keep them focused on the paper’s content.",
+    "When the guest uses an analogy (≈3 % of guest turns), tie it to everyday objects or activities the listener can picture instantly.",
+    "Guest stories (≈15 % of turns) must illustrate a method, result, or motivation from the paper; never introduce external facts.",
+    "If the guest drops a number or statistic (≈3 % of turns), the host should follow with a clarifying question or a quick “so that means…?” to ground the listener.",
+    "After any dense explanation, the host must insert a short reaction or a “what‑if” speculative prompt within two turns to keep the tone lively.",
+    "The host should summarize or restate the guest’s point in plain language about 8 % of the time, acting as a bridge before moving on.",
+    "Challenges (≈2 % of host turns) are brief skeptical prompts (“are you sure about that?”) that force the guest to justify a claim with evidence from the paper.",
+    "Keep jokes light and brief (≈5 % of host turns, 2 % of guest turns); they may reference pop culture but must not add new factual content.",
+    "When the conversation drifts toward jargon, the host must steer back within three turns by asking for a plain‑language definition or practical implication."
+  ],
+  "recipes": [
+    "Short reaction → wild what‑if question → guest answers with an everyday analogy that maps the paper’s concept to a common scenario.",
+    "Basic question → guest detailed explanation → host brief reaction → host asks for a concrete number → guest supplies a figure from the paper.",
+    "Guest story from the paper → host riff with a playful comment → host challenges a claim → guest defends with a second piece of evidence from the study.",
+    "Host asks a practical question about real‑world impact → guest explains using an analogy → host summarizes in plain language → transition to next section with a light joke.",
+    "Host reaction to jargon → host asks for definition → guest provides a concise explanation → host follows with a brief “imagine if…” scenario that stretches the idea, then guest brings it back to the paper’s findings."
+  ]
+}
