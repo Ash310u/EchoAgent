@@ -20,6 +20,6 @@ lines.on("line", line => {
     emit({ id: request.id, ok: false, error: `ValueError: unknown voice '${voice}'` });
     return;
   }
-  fs.writeFileSync(request.output, JSON.stringify({ ...request, voice }));
+  fs.writeFileSync(request.output, JSON.stringify({ ...request, voice, model: config.model ?? "standard" }));
   emit({ id: request.id, ok: true, durationSec: 1, attempts: 1, generateSec: 0.1 });
 });

@@ -55,4 +55,32 @@ describe("several voices in one worker", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test("the worker is told which model to load", async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const { CloneVoiceEngine } = await import("../src/voice-clone/engine.js");
+    const { DEFAULT_SETTINGS } = await import("../src/voice-clone/profile.js");
+    const worker = path.join("tests", "fixtures", "voice", "fake-worker.mjs");
+    const voices = { ashu: { conds: null, reference: "reference.wav", settings: DEFAULT_SETTINGS } };
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "voice-model-"));
+    const run = async (model?: "standard" | "turbo") => {
+      const engine = new CloneVoiceEngine("podcast", "", DEFAULT_SETTINGS, process.cwd(), { command: process.execPath, args: [worker] }, voices, model);
+      try {
+        const file = path.join(dir, `${model}.wav`);
+        await engine.synthesize("[laugh] hello", file, undefined, undefined, "ashu");
+        return JSON.parse(fs.readFileSync(file, "utf8"));
+      } finally {
+        await engine.close();
+      }
+    };
+    try {
+      assert.equal((await run()).model, "standard");
+      const turbo = await run("turbo");
+      assert.equal(turbo.model, "turbo");
+      assert.equal(turbo.text, "[laugh] hello");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
