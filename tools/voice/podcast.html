@@ -109,7 +109,7 @@
 
   <section class="card">
     <h2><span class="num">2</span> Who is talking?</h2>
-    <div class="dim" style="margin-top:6px">Speakers in order: the first one hosts. Use 2 to 4 different voices.</div>
+    <div class="dim" style="margin-top:6px">Speakers in order: the first one hosts. 2 to 4 speakers; one voice may play more than one person if each has a different name.</div>
     <div id="cast"></div>
     <div class="row" style="margin-top:10px">
       <button id="add" class="small">+ Add a speaker</button>
@@ -151,8 +151,13 @@ async function api(path, options = {}) {
   return body;
 }
 
+const SPARE_NAMES = ["Sam", "Maya", "Kabir"];
+
 function defaultName(voice) {
-  return voice === "ai" ? "Alex" : voice.charAt(0).toUpperCase() + voice.slice(1);
+  const name = voice === "ai" ? "Alex" : voice.charAt(0).toUpperCase() + voice.slice(1);
+  // A voice that already speaks gets a different name for its second person.
+  const taken = new Set(cast().map(item => item.name.toLowerCase()));
+  return taken.has(name.toLowerCase()) ? SPARE_NAMES.find(spare => !taken.has(spare.toLowerCase())) || name : name;
 }
 
 function castRow(voice, index) {
@@ -182,7 +187,7 @@ function renumber() {
     row.querySelector("b").textContent = `${index + 1}`;
     row.querySelector("button").disabled = rows.length <= limits.minSpeakers;
   });
-  $("add").disabled = rows.length >= limits.maxSpeakers || rows.length >= voices.length;
+  $("add").disabled = rows.length >= limits.maxSpeakers;
 }
 
 function cast() {

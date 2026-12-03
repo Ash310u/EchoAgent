@@ -60,6 +60,9 @@ export type RunOptions = {
   command?: { command: string; args: string[] };
 };
 
+/** Default names for a voice that plays a second or third speaker. */
+const SPARE_NAMES = ["Sam", "Maya", "Kabir"];
+
 export function defaultName(voice: string): string {
   return voice === AI_VOICE ? "Alex" : voice.charAt(0).toUpperCase() + voice.slice(1);
 }
@@ -68,10 +71,12 @@ export function castSpeakers(voices: string[], names: string[]): Speaker[] {
   if (voices.length < MIN_SPEAKERS || voices.length > MAX_SPEAKERS) {
     throw new Error(`A podcast needs ${MIN_SPEAKERS} to ${MAX_SPEAKERS} voices; ${voices.length} given.`);
   }
-  if (new Set(voices).size !== voices.length) throw new Error("Give every speaker a different voice.");
+  // One voice may play several people (e.g. the same cloned voice twice);
+  // they are told apart by name, role and how they talk.
+  const spare = SPARE_NAMES.filter(name => !voices.some(voice => defaultName(voice) === name));
   const speakers = voices.map((voice, index) => ({
     id: `S${index + 1}`,
-    name: (names[index] ?? "").trim() || defaultName(voice),
+    name: (names[index] ?? "").trim() || (voices.indexOf(voice) === index ? defaultName(voice) : spare.shift()!),
     voice,
     role: ROLES[index],
   }));

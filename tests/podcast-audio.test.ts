@@ -112,10 +112,12 @@ describe("timeline", () => {
 });
 
 describe("cast and mix", () => {
-  test("two to four different voices, named after the voice by default", () => {
+  test("two to four speakers, named after the voice by default; a voice may play several", () => {
     assert.deepEqual(castSpeakers(["ashu", "ai"], []).map(speaker => speaker.name), ["Ashu", "Alex"]);
     assert.throws(() => castSpeakers(["ashu"], []), /2 to 4/);
-    assert.throws(() => castSpeakers(["ai", "ai"], []), /different voice/);
+    assert.deepEqual(castSpeakers(["ashu", "ashu"], ["Ashu", "Sam"]).map(speaker => speaker.voice), ["ashu", "ashu"]);
+    assert.deepEqual(castSpeakers(["ashu", "ashu"], []).map(speaker => speaker.name), ["Ashu", "Sam"]);
+    assert.throws(() => castSpeakers(["ashu", "ashu"], ["Sam", "sam"]), /different name/);
     assert.throws(() => castSpeakers(["ashu", "ai"], ["Sam", "sam"]), /different name/);
   });
 
