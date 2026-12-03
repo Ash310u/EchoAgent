@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podcast Studio</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --card2:#20242d; --fg:#eceff4; --dim:#8a93a6; --line:#2a2f3a;
+          --accent:#4f8cff; --rec:#e5484d; --ok:#30a46c; --warn:#f5a524; --bad:#e5484d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 20px 60px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 0; display:flex; align-items:center; gap:10px; }
+  h2 .num { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--accent); font-size:14px; }
+  .card.disabled h2 .num { background:#3a3f4b; }
+  .dim { color: var(--dim); }
+  small { color: var(--dim); }
+  .card { background: var(--card); border-radius: 14px; padding: 18px 22px; margin-top: 14px; }
+  .card.disabled { opacity: .55; }
+  .card.disabled .body { pointer-events: none; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .spread { justify-content: space-between; }
+  .chip { display:inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; background:var(--card2); }
+  .chip.ok { background: var(--ok); color:#fff; } .chip.warn { background: var(--warn); color:#111; } .chip.bad { background: var(--bad); color:#fff; }
+  button, select, input[type=text], textarea { font: inherit; color: var(--fg); }
+  button { font-weight: 600; border: 0; border-radius: 10px; padding: 10px 16px; cursor:pointer; background:var(--card2); }
+  button:hover:not(:disabled) { filter: brightness(1.15); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); } button.rec { background: var(--rec); } button.go { background: var(--ok); }
+  button.small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+  button.recording { animation: pulse 1s infinite; } @keyframes pulse { 50% { opacity:.6 } }
+  select, input[type=text] { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  textarea { width:100%; min-height: 110px; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; resize: vertical; }
+  .tabs { display:flex; gap:6px; margin: 14px 0 10px; }
+  .tabs button { background: transparent; border: 1px solid var(--line); }
+  .tabs button.on { background: var(--card2); border-color: var(--accent); }
+  .progress { height: 10px; background:#262a33; border-radius: 5px; overflow:hidden; position:relative; margin-top: 8px; }
+  .progress span { display:block; height:100%; background: var(--accent); transition: width .3s; }
+  .progress i { position:absolute; top:-3px; bottom:-3px; width:2px; background:#fff8; }
+  .stats { display:flex; gap:22px; flex-wrap:wrap; margin-top:8px; font-size:14px; }
+  .stats b { font-size: 17px; }
+  .linebox { background: var(--card2); border-radius: 12px; padding: 16px 18px; margin-top: 12px; }
+  #line-text { font-size: 26px; line-height: 1.35; margin: 8px 0 4px; min-height: 72px; }
+  .meter { height: 12px; background:#262a33; border-radius: 6px; overflow:hidden; flex: 1; min-width: 140px; }
+  .meter span { display:block; height:100%; width:0; background: var(--ok); transition: width .05s; }
+  .warning { min-height: 22px; margin-top: 6px; color: var(--warn); font-weight:600; font-size: 14px; }
+  .grid { display:flex; flex-wrap:wrap; gap:4px; margin-top: 10px; }
+  .grid button { padding: 2px 6px; font: 11px ui-monospace, monospace; border-radius: 4px; }
+  .grid button.done { background: var(--ok); } .grid button.current { outline: 2px solid var(--accent); }
+  kbd { background:#262a33; border-radius:4px; padding:1px 6px; font-size: 12px; }
+  .log { background:#0b0d11; border-radius: 10px; padding: 10px 12px; font: 12.5px/1.45 ui-monospace, monospace; height: 170px; overflow:auto; white-space: pre-wrap; margin-top: 10px; color:#c8d0e0; }
+  .cards3 { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-top: 12px; }
+  .mini { background: var(--card2); border-radius: 10px; padding: 10px 12px; }
+  .mini b { display:block; font-size: 20px; }
+  ul.advice { margin: 8px 0 0; padding-left: 20px; }
+  ul.advice li { margin: 3px 0; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  audio { height: 32px; max-width: 100%; }
+  .slider { display:flex; align-items:center; gap:10px; font-size:14px; }
+  .slider input { width: 160px; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align:center; color: var(--dim); }
+  .drop.over { border-color: var(--accent); color: var(--fg); }
+  .hidden { display:none !important; }
+  .notice { background:#3a2a12; color:#ffd89a; border-radius:10px; padding:10px 14px; margin-top:12px; font-size:14px; }
+  .big { font-size: 18px; padding: 13px 22px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid #fff6; border-top-color:#fff; border-radius:50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .cast-row { display:grid; grid-template-columns: 28px 1fr 1fr 36px; gap:8px; align-items:center; margin-top:8px; }
+  .cast-row b { color: var(--dim); }
+  .field { display:flex; flex-direction:column; gap:6px; margin-top: 12px; }
+  .field label { font-size: 14px; color: var(--dim); }
+  input[type=text].wide { width: 100%; }
+  input[type=number] { font: inherit; color: var(--fg); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; width: 90px; }
+  .stages { display:flex; gap:8px; flex-wrap:wrap; margin-top: 10px; }
+  .stages span { padding: 4px 10px; border-radius: 999px; background: var(--card2); font-size: 13px; color: var(--dim); }
+  .stages span.on { background: var(--accent); color: #fff; } .stages span.past { background: var(--ok); color: #fff; }
+  .episode { background: var(--card2); border-radius: 12px; padding: 12px 14px; margin-top: 10px; }
+  .episode audio { width: 100%; margin-top: 8px; height: 36px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>🎧 Podcast Studio</h1>
+      <div class="dim">Turn a paper into a conversation between your voices. Voices are made on this computer.</div>
+    </div>
+    <div class="row"><a href="/">← Voice Studio</a></div>
+  </header>
+
+  <div id="no-key" class="notice hidden">GROQ_API_KEY is not set. Copy <code>.env.example</code> to <code>.env</code>, add your key, and restart the Studio.</div>
+
+  <section class="card">
+    <h2><span class="num">1</span> What is the episode about?</h2>
+    <div class="field">
+      <label for="url">A web address (a PDF, an arXiv page, an article)…</label>
+      <input id="url" class="wide" type="text" placeholder="https://arxiv.org/abs/1706.03762">
+    </div>
+    <div class="field">
+      <label>…or a document: PDF, PPTX, DOCX, HTML, TXT or Markdown</label>
+      <div id="drop" class="drop">Drop a file here or <button id="pick" class="small">choose a file</button><input id="file" type="file" class="hidden" accept=".pdf,.pptx,.docx,.html,.htm,.txt,.md"></div>
+      <small id="file-name"></small>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span> Who is talking?</h2>
+    <div class="dim" style="margin-top:6px">Speakers in order: the first one hosts. 2 to 4 speakers; one voice may play more than one person if each has a different name.</div>
+    <div id="cast"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="add" class="small">+ Add a speaker</button>
+      <span class="slider">Length <input id="minutes" type="number" min="1" max="30" value="5"> minutes</span>
+      <span class="slider">Show <select id="show" title="Interview: the first speaker hosts and asks, the second explains. A learned style talks like the show it was learned from.">
+        <option value="panel">Panel discussion</option>
+        <option value="interview">Interview</option>
+      </select></span>
+      <span class="slider">Style <select id="tone" title="Playful adds jokes, teasing and laughter, with highs and lows">
+        <option value="playful" selected>Playful: jokes and laughs</option>
+        <option value="serious">Serious: just the explanation</option>
+      </select></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row spread">
+      <h2><span class="num">3</span> Make it</h2>
+      <button id="go" class="go big">🎙️ Make the episode</button>
+    </div>
+    <div id="job" class="hidden">
+      <div class="stages" id="stages"></div>
+      <div class="progress"><span id="bar" style="width:0"></span></div>
+      <div class="stats"><span id="job-status"></span></div>
+      <div class="log" id="log"></div>
+    </div>
+    <div id="error" class="warning"></div>
+  </section>
+
+  <section class="card">
+    <h2>Episodes</h2>
+    <div id="episodes" class="dim" style="margin-top:8px">No episodes yet.</div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const STAGES = [["reading", "Read"], ["writing", "Write the script"], ["voicing", "Speak"], ["mixing", "Mix"], ["done", "Done"]];
+let voices = [];
+let limits = { minSpeakers: 2, maxSpeakers: 4 };
+let upload = null;
+let polling = null;
+
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.ok === false) throw new Error(body.error || `HTTP ${response.status}`);
+  return body;
+}
+
+const SPARE_NAMES = ["Sam", "Maya", "Kabir"];
+
+/** "panel", "interview", or "style:<name>" for an interview in a learned style. */
+function showChoice() {
+  const value = $("show").value;
+  return value.startsWith("style:") ? { format: "interview", style: value.slice(6) } : { format: value };
+}
+
+function defaultName(voice) {
+  const name = voice === "ai" ? "Alex" : voice.charAt(0).toUpperCase() + voice.slice(1);
+  // A voice that already speaks gets a different name for its second person.
+  const taken = new Set(cast().map(item => item.name.toLowerCase()));
+  return taken.has(name.toLowerCase()) ? SPARE_NAMES.find(spare => !taken.has(spare.toLowerCase())) || name : name;
+}
+
+function castRow(voice, index) {
+  const row = document.createElement("div");
+  row.className = "cast-row";
+  const select = document.createElement("select");
+  for (const option of voices) select.add(new Option(option.label, option.id, false, option.id === voice));
+  const name = document.createElement("input");
+  name.type = "text";
+  name.maxLength = 30;
+  name.value = defaultName(select.value);
+  select.onchange = () => { name.value = defaultName(select.value); };
+  const remove = document.createElement("button");
+  remove.className = "small";
+  remove.textContent = "✕";
+  remove.title = "Remove this speaker";
+  remove.onclick = () => { row.remove(); renumber(); };
+  const label = document.createElement("b");
+  row.append(label, select, name, remove);
+  $("cast").append(row);
+  renumber();
+}
+
+function renumber() {
+  const rows = [...$("cast").children];
+  rows.forEach((row, index) => {
+    row.querySelector("b").textContent = `${index + 1}`;
+    row.querySelector("button").disabled = rows.length <= limits.minSpeakers;
+  });
+  $("add").disabled = rows.length >= limits.maxSpeakers;
+}
+
+function cast() {
+  return [...$("cast").children].map(row => ({ voice: row.querySelector("select").value, name: row.querySelector("input").value.trim() }));
+}
+
+async function chooseFile(file) {
+  $("error").textContent = "";
+  $("file-name").textContent = `Uploading ${file.name}…`;
+  try {
+    const body = await api(`/api/podcast/upload?file=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+    upload = body.source;
+    $("url").value = "";
+    $("file-name").textContent = `✔ ${file.name} (${(body.bytes / 1024 / 1024).toFixed(1)} MB)`;
+  } catch (error) {
+    upload = null;
+    $("file-name").textContent = "";
+    $("error").textContent = error.message;
+  }
+}
+
+$("pick").onclick = () => $("file").click();
+$("file").onchange = () => $("file").files[0] && chooseFile($("file").files[0]);
+$("drop").ondragover = event => { event.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = event => {
+  event.preventDefault();
+  $("drop").classList.remove("over");
+  if (event.dataTransfer.files[0]) chooseFile(event.dataTransfer.files[0]);
+};
+$("url").oninput = () => { if ($("url").value.trim()) { upload = null; $("file-name").textContent = ""; } };
+$("add").onclick = () => {
+  const used = new Set(cast().map(item => item.voice));
+  castRow((voices.find(voice => !used.has(voice.id)) || voices[0]).id);
+};
+
+$("go").onclick = async () => {
+  $("error").textContent = "";
+  const speakers = cast();
+  try {
+    await api("/api/podcast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: $("url").value.trim() || upload || "",
+        voices: speakers.map(item => item.voice),
+        names: speakers.map(item => item.name),
+        minutes: Number($("minutes").value),
+        tone: $("tone").value,
+        ...showChoice(),
+      }),
+    });
+    poll();
+  } catch (error) {
+    $("error").textContent = error.message;
+  }
+};
+
+function showJob(job) {
+  $("job").classList.toggle("hidden", !job);
+  if (!job) return;
+  const current = STAGES.findIndex(([id]) => id === job.stage);
+  $("stages").innerHTML = "";
+  STAGES.forEach(([id, label], index) => {
+    const chip = document.createElement("span");
+    chip.textContent = label;
+    if (job.status === "done" || index < current) chip.className = "past";
+    else if (index === current && job.status === "running") chip.className = "on";
+    $("stages").append(chip);
+  });
+  const share = job.status === "done" ? 1 : job.stage === "voicing" && job.total ? 0.3 + 0.6 * (job.done / job.total) : [0.05, 0.15, 0.3, 0.92, 1][current] || 0;
+  $("bar").style.width = `${Math.round(share * 100)}%`;
+  const minutes = Math.floor(((job.finishedAt || Date.now()) - job.startedAt) / 60000);
+  const seconds = Math.floor(((job.finishedAt || Date.now()) - job.startedAt) / 1000) % 60;
+  const status = { running: '<span class="spinner"></span> working', done: "✔ finished", failed: "✘ stopped" }[job.status];
+  const clips = job.total ? ` · clip ${job.done} of ${job.total}` : "";
+  $("job-status").innerHTML = `${status} · ${minutes}:${String(seconds).padStart(2, "0")}${clips}`;
+  const atBottom = $("log").scrollTop + $("log").clientHeight >= $("log").scrollHeight - 20;
+  $("log").textContent = job.log.join("\n");
+  if (atBottom) $("log").scrollTop = $("log").scrollHeight;
+  $("error").textContent = job.status === "failed" ? `${job.error} Press "Continue" on the episode below to resume it.` : "";
+}
+
+function showEpisodes(episodes, running) {
+  const box = $("episodes");
+  if (!episodes.length) { box.textContent = "No episodes yet."; return; }
+  box.innerHTML = "";
+  for (const episode of episodes) {
+    const item = document.createElement("div");
+    item.className = "episode";
+    const base = `/podcasts/${encodeURIComponent(episode.folder)}`;
+    const head = document.createElement("div");
+    head.className = "row spread";
+    const title = document.createElement("b");
+    title.textContent = episode.title || episode.source;
+    const info = document.createElement("small");
+    info.textContent = `${episode.duration ? `${episode.duration} · ` : ""}${episode.voices.join(" + ")} · ${new Date(episode.createdAt).toLocaleString()}`;
+    head.append(title, info);
+    item.append(head);
+    if (episode.finished) {
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = `${base}/podcast.mp3`;
+      const links = document.createElement("div");
+      links.className = "row";
+      links.style.marginTop = "6px";
+      for (const [file, label] of [["podcast.mp3", "⬇ MP3"], ["podcast.wav", "⬇ WAV"], ["transcript.md", "Transcript"], ["timeline.json", "Timeline"]]) {
+        const link = document.createElement("a");
+        link.href = file.endsWith(".md") || file.endsWith(".json") ? `${base}/${file}` : `${base}/${file}?download`;
+        link.textContent = label;
+        link.target = "_blank";
+        links.append(link);
+      }
+      item.append(audio, links);
+    } else if (!running) {
+      const resume = document.createElement("button");
+      resume.className = "small";
+      resume.textContent = "Continue";
+      resume.style.marginTop = "6px";
+      resume.onclick = async () => {
+        try { await api("/api/podcast/resume", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: episode.folder }) }); poll(); }
+        catch (error) { $("error").textContent = error.message; }
+      };
+      item.append(resume);
+    }
+    box.append(item);
+  }
+}
+
+async function refresh() {
+  const state = await api("/api/podcasts");
+  const running = state.job && state.job.status === "running";
+  $("no-key").classList.toggle("hidden", state.groqReady);
+  $("go").disabled = running || !state.groqReady;
+  showJob(state.job);
+  showEpisodes(state.episodes, running);
+  return state;
+}
+
+function poll() {
+  clearInterval(polling);
+  polling = setInterval(async () => {
+    const state = await refresh().catch(() => null);
+    if (state && !(state.job && state.job.status === "running")) clearInterval(polling);
+  }, 1500);
+}
+
+(async () => {
+  const state = await refresh();
+  voices = state.voices;
+  limits = state.limits;
+  for (const style of state.styles || []) $("show").add(new Option(`Interview, ${style} style`, `style:${style}`));
+  const first = voices.find(voice => voice.id !== "ai");
+  castRow(first ? first.id : voices[0].id);
+  castRow("ai");
+  if (state.job && state.job.status === "running") poll();
+})();
+</script>
+</body>
+</html>

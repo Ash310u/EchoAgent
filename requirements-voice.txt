@@ -13,3 +13,6 @@ chatterbox-tts==0.1.7
 faster-whisper>=1.0
 soundfile>=0.12
 librosa>=0.10
+
+# Podcast Studio: reads the text of PDF documents.
+pypdfium2==5.15.2

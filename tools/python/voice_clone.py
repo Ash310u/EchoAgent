@@ -8,8 +8,10 @@ does the heavy lifting that needs PyTorch / faster-whisper:
   profile   build the cached voice conditioning (conds.pt) from the chosen
             reference clips, average the speaker embedding over many clips,
             then synthesize self-test sentences and score their similarity
-  serve     long-lived synthesis worker: loads the model and the profile once,
-            then answers one JSON request per stdin line
+  serve     long-lived synthesis worker: loads the model and one or more
+            voices once, then answers one JSON request per stdin line.
+            "model": "turbo" loads Chatterbox Turbo instead, which follows
+            tags such as [laugh] and [sigh] written in the text
   warmup    download the engine and recogniser weights ahead of time
 
 Protocol lines written to stdout start with "@@voice " followed by JSON.
@@ -247,11 +249,25 @@ def use_bf16(torch, device):
     return bool(torch.cuda.is_bf16_supported())
 
 
-def load_engine(device):
+TURBO = "turbo"
+
+
+def load_engine(device, kind="standard"):
     import torch
-    from chatterbox.tts import ChatterboxTTS
 
     started = time.time()
+    if kind == TURBO:
+        # Turbo is small enough to stay in fp32 (~2.7 GB); it has no
+        # exaggeration control, but it laughs, sighs and chuckles on cue.
+        from chatterbox.tts_turbo import ChatterboxTurboTTS
+
+        model = ChatterboxTurboTTS.from_pretrained(device=device)
+        model.kind = TURBO
+        log(f"turbo engine loaded on {device} in {time.time() - started:.1f}s")
+        return torch, model
+
+    from chatterbox.tts import ChatterboxTTS
+
     if use_bf16(torch, device):
         # Load on the CPU, shrink the transformer, then move: the fp32 copy
         # never has to fit on the GPU.
@@ -264,6 +280,7 @@ def load_engine(device):
     else:
         model = ChatterboxTTS.from_pretrained(device=device)
         precision = "fp32"
+    model.kind = "standard"
     log(f"engine loaded on {device} ({precision}) in {time.time() - started:.1f}s")
     return torch, model
 
@@ -272,8 +289,10 @@ def ready_conds(torch, model, exaggeration):
     """Match the conditioning to the transformer's dtype and the energy setting.
 
     Setting emotion_adv here (instead of letting generate() rebuild it) keeps
-    it in the transformer's dtype.
+    it in the transformer's dtype. Turbo has no such setting.
     """
+    if getattr(model, "kind", "") == TURBO:
+        return
     dtype = next(model.t3.parameters()).dtype
     cond = model.conds.t3
     cond.emotion_adv = exaggeration * torch.ones(1, 1, 1)
@@ -417,12 +436,15 @@ def synthesize(torch, model, text, output, settings, seed):
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed + attempt)
         with torch.inference_mode():
-            wav = model.generate(
-                text,
-                exaggeration=settings["exaggeration"],
-                cfg_weight=settings["cfgWeight"],
-                temperature=settings["temperature"],
-            )
+            if getattr(model, "kind", "") == TURBO:
+                wav = model.generate(text, temperature=settings["temperature"])
+            else:
+                wav = model.generate(
+                    text,
+                    exaggeration=settings["exaggeration"],
+                    cfg_weight=settings["cfgWeight"],
+                    temperature=settings["temperature"],
+                )
         samples = trim_silence(wav.squeeze(0).float().cpu().numpy().astype(np.float32), model.sr)
         samples = shorten_pauses(samples, model.sr)
         samples = soften_edges(samples, model.sr)
@@ -432,13 +454,6 @@ def synthesize(torch, model, text, output, settings, seed):
         log(f"implausible length {seconds:.1f}s for ~{budget:.1f}s of text, retrying")
     sf.write(output, samples, model.sr, subtype="PCM_16")
     return {"durationSec": round(len(samples) / float(model.sr), 3), "attempts": attempts}
-
-
-def load_profile(torch, model, conds_path, device, exaggeration):
-    from chatterbox.tts import Conditionals
-
-    model.conds = Conditionals.load(conds_path, map_location="cpu").to(device)
-    ready_conds(torch, model, exaggeration)
 
 
 # --------------------------------------------------------------------------
@@ -526,23 +541,55 @@ def cmd_profile(args):
 # --------------------------------------------------------------------------
 
 
+def load_voices(torch, model, voices, device):
+    """Conditioning for every voice. `conds: null` is the engine's own voice.
+
+    One model serves all voices: a voice is only its conditioning (a few MB),
+    so a conversation with several speakers needs no extra GPU memory.
+    Turbo cannot read the standard engine's conds.pt, so it conditions on the
+    profile's reference recording instead.
+    """
+    import copy
+
+    from chatterbox.tts import Conditionals
+
+    builtin = model.conds
+    loaded = {}
+    for voice_id, voice in voices.items():
+        if getattr(model, "kind", "") == TURBO and voice.get("reference"):
+            with torch.inference_mode():
+                model.prepare_conditionals(voice["reference"], norm_loudness=True)
+            loaded[voice_id] = model.conds
+            model.conds = builtin
+        elif voice.get("conds"):
+            loaded[voice_id] = Conditionals.load(voice["conds"], map_location="cpu").to(device)
+        elif builtin is not None:
+            loaded[voice_id] = copy.deepcopy(builtin)
+        else:
+            raise ValueError("the engine has no built-in voice")
+    return loaded
+
+
 def cmd_serve(args):
     with open(args.config, encoding="utf-8") as handle:
         config = json.load(handle)
+    # Older callers send one profile; newer ones a map of named voices.
+    voices = config.get("voices") or {"default": {"conds": config["conds"], "settings": config["settings"]}}
+    default_voice = next(iter(voices))
     device = resolve_device(args.device)
-    torch = model = None
+    torch = model = loaded = None
     failure = None
     for attempt_device in [device] if device == "cpu" else [device, "cpu"]:
         retry = False
         try:
-            torch, model = load_engine(attempt_device)
-            load_profile(torch, model, config["conds"], attempt_device, config["settings"]["exaggeration"])
+            torch, model = load_engine(attempt_device, config.get("model", "standard"))
+            loaded = load_voices(torch, model, voices, attempt_device)
             device, failure = attempt_device, None
             break
         except Exception as error:  # noqa: BLE001
             failure = f"{type(error).__name__}: {error}"
             retry = is_oom(error) and attempt_device != "cpu"
-        model = None
+        model = loaded = None
         if not retry:
             break
         log(GPU_FULL_HINT)
@@ -550,9 +597,8 @@ def cmd_serve(args):
     if failure:
         emit({"ready": False, "error": failure})
         return
-    emit({"ready": True, "device": device, "sampleRate": model.sr})
-    base = config["settings"]
-    exaggeration = base["exaggeration"]
+    emit({"ready": True, "device": device, "sampleRate": model.sr, "voices": list(voices), "model": model.kind})
+    current = None
     for raw in sys.stdin:
         raw = raw.strip()
         if not raw:
@@ -562,12 +608,17 @@ def cmd_serve(args):
             request = json.loads(raw)
             if request.get("shutdown"):
                 break
-            # Per-request delivery overrides (the Studio's sliders) apply
-            # without reloading the model.
+            voice_id = request.get("voice") or default_voice
+            if voice_id not in voices:
+                raise ValueError(f"unknown voice {voice_id!r}")
+            base = voices[voice_id]["settings"]
+            # Per-request delivery overrides (the Studio's sliders, a
+            # speaker's energy) apply without reloading the model.
             settings = {**base, **{k: v for k, v in (request.get("settings") or {}).items() if k in base}}
-            if settings["exaggeration"] != exaggeration:
+            if current != (voice_id, settings["exaggeration"]):
+                model.conds = loaded[voice_id]
                 ready_conds(torch, model, settings["exaggeration"])
-                exaggeration = settings["exaggeration"]
+                current = (voice_id, settings["exaggeration"])
             started = time.time()
             result = synthesize(
                 torch, model, request["text"], request["output"], settings,

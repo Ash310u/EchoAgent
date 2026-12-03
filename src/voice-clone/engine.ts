@@ -68,6 +68,19 @@ export class VoiceEngineError extends Error {
 const READY_TIMEOUT_MS = Number(process.env.VOICE_READY_TIMEOUT_MS ?? 20 * 60_000);
 const REQUEST_TIMEOUT_MS = Number(process.env.VOICE_REQUEST_TIMEOUT_MS ?? 5 * 60_000);
 
+/**
+ * One voice the worker can speak with. `conds: null` is the engine's own
+ * voice. Turbo conditions on `reference` (a recording) instead of `conds`.
+ */
+export type EngineVoice = { conds: string | null; reference?: string; settings: VoiceSettings };
+
+/**
+ * "standard" is the cloning model the Studio uses. "turbo" is faster, follows
+ * tags such as [laugh], [chuckle] and [sigh] in the text, but has no
+ * exaggeration control.
+ */
+export type EngineModel = "standard" | "turbo";
+
 export class CloneVoiceEngine {
   private child: ChildProcessWithoutNullStreams | null = null;
   private ready: Promise<{ device: string }> | null = null;
@@ -83,7 +96,13 @@ export class CloneVoiceEngine {
     private readonly settings: VoiceSettings,
     private readonly root = process.cwd(),
     /** Test seam: run this command instead of the Python worker. */
-    private readonly command?: { command: string; args: string[] }
+    private readonly command?: { command: string; args: string[] },
+    /**
+     * Several named voices in one worker, chosen per request. The model is
+     * loaded once, so more voices cost no extra GPU memory.
+     */
+    private readonly voices?: Record<string, EngineVoice>,
+    private readonly model: EngineModel = "standard"
   ) {}
 
   start(): Promise<{ device: string }> {
@@ -93,7 +112,10 @@ export class CloneVoiceEngine {
       fs.mkdtempSync(path.join(os.tmpdir(), "voice-engine-")),
       "serve.json"
     );
-    fs.writeFileSync(this.configFile, JSON.stringify({ conds: this.conds, settings: this.settings }), "utf8");
+    const config = this.voices
+      ? { voices: this.voices, model: this.model }
+      : { conds: this.conds, settings: this.settings, model: this.model };
+    fs.writeFileSync(this.configFile, JSON.stringify(config), "utf8");
 
     const child = spawn(
       this.command?.command ?? python!.command,
@@ -178,7 +200,9 @@ export class CloneVoiceEngine {
     outputWav: string,
     seed?: number,
     /** Delivery overrides for this request only; no model reload. */
-    settings?: Partial<VoiceSettings>
+    settings?: Partial<VoiceSettings>,
+    /** Which of the worker's voices speaks; the first one by default. */
+    voice?: string
   ): Promise<SynthesisResult> {
     await this.start();
     const child = this.child;
@@ -208,6 +232,7 @@ export class CloneVoiceEngine {
           output: outputWav,
           ...(seed === undefined ? {} : { seed }),
           ...(settings ? { settings } : {}),
+          ...(voice ? { voice } : {}),
         })}\n`
       );
     });

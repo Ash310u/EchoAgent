@@ -1,3 +1,4 @@
+import "../load-env.js";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { resolveVoicePython } from "../python.js";
 import { READINESS, type Readiness } from "./analysis.js";
 import { BuildBlockedError, analyzeRecordings, buildProfile } from "./build.js";
-import { closeCloneEngine } from "./engine.js";
+import { closeCloneEngine, closeCloneEngines } from "./engine.js";
+import { handlePodcastRoute, podcastRunning } from "../podcast/studio-routes.js";
 import {
   AUDIO_EXTENSIONS,
   DEFAULT_SETTINGS,
@@ -37,6 +39,7 @@ import { MAX_SPEAK_CHARS, speakText } from "./speak.js";
  */
 
 const PAGE = path.join(process.cwd(), "tools", "voice", "studio.html");
+const PODCAST_PAGE = path.join(process.cwd(), "tools", "voice", "podcast.html");
 const MAX_TAKE_BYTES = 60 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 const TAKE_EXTENSIONS = new Set(["webm", "ogg", "wav", "m4a", "mp4"]);
@@ -197,9 +200,12 @@ type Job = {
 
 let job: Job | null = null;
 let nextJobId = 1;
+/** Speak requests in progress; an episode waits until there are none. */
+let speaking = 0;
 
 function startJob(kind: Job["kind"], profile: string): Job {
   if (job?.status === "running") throw new Error(`A ${job.kind} of "${job.profile}" is already running.`);
+  if (podcastRunning()) throw new Error("An episode is being made; build when it is finished.");
   const current: Job = {
     id: nextJobId++,
     kind,
@@ -336,6 +342,23 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
       }
 
       // Profile files (recordings, self-test audio, outputs, report), read-only.
+      if (
+        await handlePodcastRoute(req, res, url, process.cwd(), PODCAST_PAGE, {
+          send,
+          readJson,
+          saveBody,
+          safeJoin,
+          claimGpu: async () => {
+            if (job?.status === "running") throw new Error(`A ${job.kind} of "${job.profile}" is running; try again when it is finished.`);
+            if (speaking > 0) throw new Error("A voice is speaking; try again in a moment.");
+            // The episode loads its own engine with every voice; idle ones would not fit beside it.
+            await closeCloneEngines();
+          },
+        })
+      ) {
+        return;
+      }
+
       if (method === "GET" && url.pathname.startsWith("/files/")) {
         const [, , rawName, ...rest] = url.pathname.split("/");
         const name = validateProfileName(decodeURIComponent(rawName ?? ""));
@@ -474,7 +497,17 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
           send(res, 409, { ok: false, error: "This voice is being rebuilt; try again when the build finishes." });
           return;
         }
-        const result = await speakText(name, String(body.text ?? ""), normalizeOverrides(body.settings));
+        if (podcastRunning()) {
+          send(res, 409, { ok: false, error: "An episode is being made and is using the voice engine; try again when it is finished." });
+          return;
+        }
+        speaking += 1;
+        let result: Awaited<ReturnType<typeof speakText>>;
+        try {
+          result = await speakText(name, String(body.text ?? ""), normalizeOverrides(body.settings));
+        } finally {
+          speaking -= 1;
+        }
         send(res, 200, {
           ok: true,
           url: fileUrl(name, result.file),

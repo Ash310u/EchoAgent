@@ -49,6 +49,16 @@ is present), then `npm start`. macOS: double-click `install/voice.command`.
 | **3 · Try** | Type any text, set **Energy** and **Pace**, click **🔊 Speak**, then play or download the WAV |
 | **4 · Default** | Optionally make the voice your default, for the CLI and other apps |
 
+## Podcast Studio
+
+Turn a research paper into a conversation between your cloned voice and an
+AI voice (or 2 to 4 voices in all): `npm run podcast -- <pdf, pptx or URL>`,
+or **🎧 Podcast Studio** in Voice Studio. By default the script is playful,
+with jokes and laughter that the Turbo voice engine performs. `--style <name>`
+makes it an interview in a style learned from real episodes (`npm run podcast:style`). The dialogue is written with a Groq
+model (`GROQ_API_KEY` in `.env`); the voices are made on this computer. See
+[docs/podcast-studio.md](docs/podcast-studio.md).
+
 ## Command line
 
 The same features are available without the browser:

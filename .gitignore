@@ -8,5 +8,11 @@ voices/*
 !voices/README.md
 
 .env
+
+# Generated podcast episodes
+podcasts/
 __pycache__/
 *.pyc
+
+# Podcast style sources: downloaded audio and transcripts stay local
+styles/*/work/
