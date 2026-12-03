@@ -114,6 +114,10 @@
     <div class="row" style="margin-top:10px">
       <button id="add" class="small">+ Add a speaker</button>
       <span class="slider">Length <input id="minutes" type="number" min="1" max="30" value="5"> minutes</span>
+      <span class="slider">Style <select id="tone" title="Playful adds jokes, teasing and laughter, with highs and lows">
+        <option value="playful" selected>Playful: jokes and laughs</option>
+        <option value="serious">Serious: just the explanation</option>
+      </select></span>
     </div>
   </section>
 
@@ -236,6 +240,7 @@ $("go").onclick = async () => {
         voices: speakers.map(item => item.voice),
         names: speakers.map(item => item.name),
         minutes: Number($("minutes").value),
+        tone: $("tone").value,
       }),
     });
     poll();

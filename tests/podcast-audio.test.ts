@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { speakerGains } from "../src/podcast/mix.js";
-import { castSpeakers, episodeFolder } from "../src/podcast/pipeline.js";
+import { castSpeakers, checkEngine, checkTone, episodeFolder } from "../src/podcast/pipeline.js";
 import { pruneClips, renderClips } from "../src/podcast/render.js";
 import { normalizeTags, stripTags, tagsIn } from "../src/podcast/tags.js";
 import { buildTimeline, DYNAMIC_PAUSES, exaggerationFor, gainFor, PAUSES, temperatureFor } from "../src/podcast/timeline.js";
@@ -118,6 +118,10 @@ describe("cast and mix", () => {
     assert.deepEqual(castSpeakers(["ashu", "ashu"], ["Ashu", "Sam"]).map(speaker => speaker.voice), ["ashu", "ashu"]);
     assert.deepEqual(castSpeakers(["ashu", "ashu"], []).map(speaker => speaker.name), ["Ashu", "Sam"]);
     assert.throws(() => castSpeakers(["ashu", "ashu"], ["Sam", "sam"]), /different name/);
+    const [host, guest] = castSpeakers(["ashu", "ashu"], [], "playful");
+    assert.match(host.role, /tease/);
+    assert.notEqual(host.role, guest.role);
+    assert.doesNotMatch(castSpeakers(["ashu", "ai"], [])[0].role, /joke/);
     assert.throws(() => castSpeakers(["ashu", "ai"], ["Sam", "sam"]), /different name/);
   });
 
@@ -165,5 +169,16 @@ describe("clip rendering", () => {
       else process.env.VOICE_POLISH = previous;
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("episode options", () => {
+  test("new episodes are playful and use Turbo unless told otherwise", () => {
+    assert.equal(checkTone(undefined), "playful");
+    assert.equal(checkTone("serious"), "serious");
+    assert.throws(() => checkTone("silly"), /playful or serious/);
+    assert.equal(checkEngine(""), "turbo");
+    assert.equal(checkEngine("standard"), "standard");
+    assert.throws(() => checkEngine("fast"), /turbo or standard/);
   });
 });

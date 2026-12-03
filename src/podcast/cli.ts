@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadEnvFile } from "../load-env.js";
 import { closeCloneEngines } from "../voice-clone/engine.js";
-import { createEpisode, formatTime, runEpisode } from "./pipeline.js";
+import { checkEngine, checkTone, createEpisode, formatTime, runEpisode } from "./pipeline.js";
 
 const HELP = `Podcast Studio: turn a paper into a conversation between your voices.
 
@@ -12,9 +12,14 @@ const HELP = `Podcast Studio: turn a paper into a conversation between your voic
   <file or URL>        PDF, PPTX, DOCX, HTML, TXT or Markdown; or a web address
                        (arXiv abstract pages are fetched as the full paper)
   --voices a,b         2 to 4 voices in speaking order: built profiles, or "ai"
-                       for the engine's own voice (default: ashu,ai)
+                       for the engine's own voice (default: ashu,ai). A voice
+                       may repeat (ashu,ashu): each speaker gets its own name
   --names A,B          names the speakers use (default: from the voice)
   --minutes N          length of the episode (default: 5)
+  --tone T             playful (default): jokes, teasing and laughter, with
+                       highs and lows; serious: explanation only
+  --engine E           turbo (default): laughs and sighs on cue; standard:
+                       the Studio's original model
   --resume <folder>    continue a stopped episode; finished steps are kept
 
 Needs GROQ_API_KEY in .env (see .env.example).`;
@@ -37,12 +42,19 @@ async function main(): Promise<void> {
   if (dir) {
     if (!fs.existsSync(path.join(dir, "episode.json"))) throw new Error(`${dir} is not an episode folder.`);
   } else {
-    const valued = new Set(["--voices", "--names", "--minutes"]);
+    const valued = new Set(["--voices", "--names", "--minutes", "--tone", "--engine"]);
     const source = args.find((arg, index) => !arg.startsWith("--") && !valued.has(args[index - 1]));
     if (!source) throw new Error("Give a file or a web address.");
     const minutes = Number(option(args, "minutes") ?? 5);
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 30) throw new Error("--minutes must be between 1 and 30.");
-    dir = createEpisode({ source, voices: list(option(args, "voices") ?? "ashu,ai"), names: list(option(args, "names")), minutes });
+    dir = createEpisode({
+      source,
+      voices: list(option(args, "voices") ?? "ashu,ai"),
+      names: list(option(args, "names")),
+      minutes,
+      tone: checkTone(option(args, "tone")),
+      engine: checkEngine(option(args, "engine")),
+    });
   }
   console.log(`Episode folder: ${path.relative(process.cwd(), dir)}`);
   const started = Date.now();

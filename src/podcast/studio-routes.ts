@@ -2,7 +2,7 @@ import type http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { listProfiles } from "../voice-clone/profile.js";
-import { createEpisode, formatTime, MAX_SPEAKERS, MIN_SPEAKERS, runEpisode, type EpisodeConfig, type Stage } from "./pipeline.js";
+import { checkEngine, checkTone, createEpisode, formatTime, MAX_SPEAKERS, MIN_SPEAKERS, runEpisode, type EpisodeConfig, type Stage } from "./pipeline.js";
 import { isUrl, MAX_DOCUMENT_BYTES } from "./source.js";
 import { readJson } from "./store.js";
 import { AI_VOICE } from "./voices.js";
@@ -186,6 +186,8 @@ export async function handlePodcastRoute(
         voices: (Array.isArray(body.voices) ? body.voices : []).map(String),
         names: (Array.isArray(body.names) ? body.names : []).map(String),
         minutes,
+        tone: checkTone(body.tone),
+        engine: checkEngine(body.engine),
       },
       root
     );

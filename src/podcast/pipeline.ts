@@ -6,7 +6,8 @@ import { pruneClips, renderClips } from "./render.js";
 import { loadSource, type SourceDocument } from "./source.js";
 import { readJson, step, writeJson } from "./store.js";
 import { buildTimeline } from "./timeline.js";
-import type { Script, Speaker } from "./types.js";
+import type { EngineModel } from "../voice-clone/engine.js";
+import { TONES, type Script, type Speaker, type Tone } from "./types.js";
 import { AI_VOICE, resolveVoice, type CastVoice } from "./voices.js";
 import { writeScript } from "./writer.js";
 
@@ -22,6 +23,14 @@ import { writeScript } from "./writer.js";
 export const MIN_SPEAKERS = 2;
 export const MAX_SPEAKERS = 4;
 
+/** A sense of humour for each role in the playful tone, so even one voice sounds like different people. */
+const HUMOUR = [
+  "quick with a joke, and likes to tease the others a little",
+  "enthusiastic and a bit nerdy, laughs easily and teases back",
+  "has a dry, sarcastic sense of humour",
+  "funny and honest about feeling lost",
+];
+
 const ROLES = [
   "the host, who is curious, asks what a smart listener would ask, and sums up answers in plain words",
   "the guest, who has studied the document closely, explains it clearly, and is open about its limits",
@@ -34,8 +43,29 @@ export type EpisodeConfig = {
   voices: string[];
   names: string[];
   minutes: number;
+  /** Missing in episodes made before tones existed: those were serious. */
+  tone?: Tone;
+  /** Missing in episodes made before Turbo: those used the standard engine. */
+  engine?: EngineModel;
   createdAt: string;
 };
+
+/** What a new episode uses unless told otherwise. */
+export const DEFAULT_TONE: Tone = "playful";
+export const DEFAULT_ENGINE: EngineModel = "turbo";
+export const ENGINES: readonly EngineModel[] = ["turbo", "standard"];
+
+export function checkTone(value: unknown): Tone {
+  if (value === undefined || value === null || value === "") return DEFAULT_TONE;
+  if (!TONES.includes(value as Tone)) throw new Error(`Tone must be ${TONES.join(" or ")}.`);
+  return value as Tone;
+}
+
+export function checkEngine(value: unknown): EngineModel {
+  if (value === undefined || value === null || value === "") return DEFAULT_ENGINE;
+  if (!ENGINES.includes(value as EngineModel)) throw new Error(`Engine must be ${ENGINES.join(" or ")}.`);
+  return value as EngineModel;
+}
 
 export type EpisodeResult = {
   dir: string;
@@ -67,7 +97,7 @@ export function defaultName(voice: string): string {
   return voice === AI_VOICE ? "Alex" : voice.charAt(0).toUpperCase() + voice.slice(1);
 }
 
-export function castSpeakers(voices: string[], names: string[]): Speaker[] {
+export function castSpeakers(voices: string[], names: string[], tone: Tone = "serious"): Speaker[] {
   if (voices.length < MIN_SPEAKERS || voices.length > MAX_SPEAKERS) {
     throw new Error(`A podcast needs ${MIN_SPEAKERS} to ${MAX_SPEAKERS} voices; ${voices.length} given.`);
   }
@@ -78,7 +108,7 @@ export function castSpeakers(voices: string[], names: string[]): Speaker[] {
     id: `S${index + 1}`,
     name: (names[index] ?? "").trim() || (voices.indexOf(voice) === index ? defaultName(voice) : spare.shift()!),
     voice,
-    role: ROLES[index],
+    role: tone === "playful" ? `${ROLES[index]}; ${HUMOUR[index]}` : ROLES[index],
   }));
   if (new Set(speakers.map(speaker => speaker.name.toLowerCase())).size !== speakers.length) {
     throw new Error("Give every speaker a different name.");
@@ -98,7 +128,7 @@ export function episodeFolder(source: string, now = new Date()): string {
 }
 
 export function createEpisode(config: Omit<EpisodeConfig, "createdAt">, root = process.cwd()): string {
-  castSpeakers(config.voices, config.names);
+  castSpeakers(config.voices, config.names, config.tone);
   const dir = path.join(root, "podcasts", episodeFolder(config.source));
   fs.mkdirSync(dir, { recursive: true });
   writeJson(path.join(dir, "episode.json"), { ...config, createdAt: new Date().toISOString() });
@@ -113,12 +143,14 @@ export async function runEpisode(folder: string, options: RunOptions = {}): Prom
   const stage = options.stage ?? (() => {});
   const config = readJson<EpisodeConfig>(path.join(dir, "episode.json"));
   if (!config) throw new Error(`${dir} is not an episode folder (episode.json is missing).`);
-  const speakers = castSpeakers(config.voices, config.names);
+  const tone = config.tone ?? "serious";
+  const engine = config.engine ?? "standard";
+  const speakers = castSpeakers(config.voices, config.names, tone);
   const work = path.join(dir, "work");
 
   // Check the voices before spending any tokens.
-  const voices: Record<string, CastVoice> = Object.fromEntries(speakers.map(speaker => [speaker.voice, resolveVoice(speaker.voice, root)]));
-  log(`Cast: ${speakers.map(speaker => `${speaker.name} (${speaker.voice})`).join(", ")}`);
+  const voices: Record<string, CastVoice> = Object.fromEntries(speakers.map(speaker => [speaker.voice, resolveVoice(speaker.voice, root, engine)]));
+  log(`Cast: ${speakers.map(speaker => `${speaker.name} (${speaker.voice})`).join(", ")}; ${tone} tone, ${engine} voice engine`);
 
   stage("reading");
   const source = await step<SourceDocument>(path.join(work, "source.json"), async () => {
@@ -130,16 +162,25 @@ export async function runEpisode(folder: string, options: RunOptions = {}): Prom
 
   stage("writing");
   const script = await step<Script>(path.join(dir, "script.json"), () =>
-    writeScript({ source, speakers, minutes: config.minutes, model: options.model ?? new GroqClient({ log }), workDir: work, log })
+    writeScript({
+      source,
+      speakers,
+      minutes: config.minutes,
+      model: options.model ?? new GroqClient({ log }),
+      workDir: work,
+      log,
+      style: { tone, tags: engine === "turbo" },
+    })
   );
 
-  const clips = buildTimeline(script.turns, script.speakers, voices);
+  const clips = buildTimeline(script.turns, script.speakers, voices, engine);
   log(`Timeline: ${clips.length} clips from ${script.turns.length} turns`);
   stage("voicing", 0, clips.length);
   const files = await renderClips({
     clips,
     voices,
     dir: path.join(dir, "clips"),
+    model: engine,
     root,
     log,
     command: options.command,
