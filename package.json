@@ -1,7 +1,7 @@
 {
   "name": "voice-studio",
   "version": "1.0.0",
-  "description": "Clone your voice locally from a 3-minute reading and speak any text with it. Browser studio + CLI.",
+  "description": "Clone your voice locally from a 3-minute reading and speak any text with it. Desktop app, browser studio and CLI.",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
   "scripts": {
     "start": "tsx src/voice-clone/studio.ts",
     "voice:studio": "tsx src/voice-clone/studio.ts",
+    "app": "node desktop/launch.mjs",
     "voice:clone": "tsx src/voice-clone/cli.ts",
     "voice:setup": "node tools/run-installer.mjs voice",
     "podcast": "tsx src/podcast/cli.ts",
@@ -19,7 +20,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
+    "electron": "^45.6.1",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
-  }
+  },
+  "main": "desktop/main.cjs"
 }
