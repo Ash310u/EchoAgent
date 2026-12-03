@@ -102,6 +102,17 @@ describe("studio HTTP API", () => {
     }
   });
 
+  test("the shared stylesheet and shell are served, and nothing else from the page folder", async () => {
+    const css = await fetch(`${base}/assets/app.css`);
+    assert.equal(css.status, 200);
+    assert.match(css.headers.get("content-type") ?? "", /text\/css/);
+    const shell = await fetch(`${base}/assets/shell.js`);
+    assert.match(shell.headers.get("content-type") ?? "", /javascript/);
+    for (const name of ["studio.html", "..%2F..%2Fpackage.json", "missing.css"]) {
+      assert.equal((await fetch(`${base}/assets/${name}`)).status, 404, name);
+    }
+  });
+
   test("a new project has no profiles, and the missing engine is reported", async () => {
     const { status, body } = await json("/api/state");
     assert.equal(status, 200);

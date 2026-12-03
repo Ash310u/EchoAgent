@@ -38,8 +38,15 @@ import { MAX_SPEAK_CHARS, speakText } from "./speak.js";
  * serves files from inside a profile folder.
  */
 
-const PAGE = path.join(process.cwd(), "tools", "voice", "studio.html");
-const PODCAST_PAGE = path.join(process.cwd(), "tools", "voice", "podcast.html");
+const PAGE_DIR = path.join(process.cwd(), "tools", "voice");
+const PAGE = path.join(PAGE_DIR, "studio.html");
+const PODCAST_PAGE = path.join(PAGE_DIR, "podcast.html");
+/** Static files every page shares, by URL name: a fixed list, never a path from the request. */
+const ASSETS: Record<string, { file: string; type: string }> = {
+  "app.css": { file: "app.css", type: "text/css; charset=utf-8" },
+  "shell.js": { file: "shell.js", type: "text/javascript; charset=utf-8" },
+  "icon.svg": { file: "icon.svg", type: "image/svg+xml" },
+};
 const MAX_TAKE_BYTES = 60 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 const TAKE_EXTENSIONS = new Set(["webm", "ogg", "wav", "m4a", "mp4"]);
@@ -338,6 +345,18 @@ export async function startStudio(port = Number(process.env.VOICE_STUDIO_PORT ??
       if (method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
         res.end(fs.readFileSync(PAGE));
+        return;
+      }
+
+      // The shared stylesheet and shell script of every page.
+      if (method === "GET" && url.pathname.startsWith("/assets/")) {
+        const asset = ASSETS[url.pathname.slice("/assets/".length)];
+        if (!asset) {
+          send(res, 404, { ok: false, error: "not found" });
+          return;
+        }
+        res.writeHead(200, { "Content-Type": asset.type, "Cache-Control": "no-store" });
+        res.end(fs.readFileSync(path.join(PAGE_DIR, asset.file)));
         return;
       }
 
