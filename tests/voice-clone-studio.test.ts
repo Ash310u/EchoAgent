@@ -97,7 +97,7 @@ describe("studio HTTP API", () => {
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/);
     const html = await response.text();
-    for (const step of ["Record your voice", "Build your voice", "Try your voice", "Make it your default voice"]) {
+    for (const step of ["Record your voice", "Build your voice", "Speak with your voice", "Default voice"]) {
       assert.ok(html.includes(step), `missing step: ${step}`);
     }
   });
