@@ -53,7 +53,7 @@ export function checkOutline(value: unknown, notes: Note[], sceneCount: number, 
   const scenes: Scene[] = reply.scenes.slice(0, sceneCount).map(scene => {
     // Unknown and repeated notes are dropped.
     const noteIds = scene.noteIds.filter(id => known.has(id) && !used.has(id) && used.add(id));
-    return { title: scene.title.trim(), goal: scene.goal.trim(), mood: String(scene.mood ?? "").trim(), noteIds };
+    return { title: scene.title.trim(), goal: scene.goal.trim(), mood: String(scene.mood ?? "").trim(), banter: String(scene.banter ?? "").trim(), noteIds };
   });
   const empty = scenes.findIndex(scene => scene.noteIds.length === 0);
   if (empty >= 0 && !last) throw new Error(`Scene ${empty + 1} has no notes of its own. Use each note in only one scene.`);
@@ -73,6 +73,13 @@ export type SceneRules = {
   style?: ScriptStyle;
 };
 
+/** End with punctuation; a trailing sound tag stays after the full stop. */
+function endSentence(text: string): string {
+  const [, body, tag = ""] = text.match(/^(.*?)((?:\s*\[[a-z]+\])*)$/) ?? [, text, ""];
+  const closed = /[.!?]["']?$/.test(body) ? body : `${body.replace(/[,;:\s-]+$/, "")}.`;
+  return `${closed}${tag}`;
+}
+
 /** Turn a reply into usable turns; throws when that is impossible. */
 export function parseScene(value: unknown, rules: SceneRules): Turn[] {
   const { speakers, notes } = rules;
@@ -89,7 +96,7 @@ export function parseScene(value: unknown, rules: SceneRules): Turn[] {
     const energy = Number(raw.energy);
     turns.push({
       speaker: raw.speaker,
-      text: /[.!?]["']?$/.test(text) ? text : `${text.replace(/[,;:\s-]+$/, "")}.`,
+      text: endSentence(text),
       energy: Number.isFinite(energy) ? Math.min(MAX_ENERGY, Math.max(MIN_ENERGY, energy)) : 0.5,
       sources: (Array.isArray(raw.sources) ? raw.sources : []).filter(id => known.has(id)),
       scene: rules.scene,
@@ -161,6 +168,11 @@ function playfulIssues(turns: Turn[], style: ScriptStyle, quote: (turn: Turn) =>
   const tags = turns.flatMap(turn => tagsIn(turn.text));
   if (!tags.some(tag => LAUGH_TAGS.includes(tag))) {
     issues.push("Nobody laughs in this scene; add a light moment and let someone react with [laugh] or [chuckle].");
+  }
+  for (const turn of turns) {
+    if (/\[(?:laugh|chuckle)\]\s*$/.test(turn.text)) {
+      issues.push(`${quote(turn)} ends with a laugh; a laugh reacts to a joke, so move it to the start of the reply to something funny, or write a joke first.`);
+    }
   }
   if (tags.length > Math.ceil(turns.length / 3)) {
     issues.push(`The scene has ${tags.length} sound tags in ${turns.length} turns; keep about one tag for every four turns.`);

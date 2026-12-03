@@ -68,6 +68,11 @@ describe("script checks", () => {
       { speaker: "S2", text: "It was a good one.", energy: 0.5, sources: [] },
     ] }, rules);
     assert.equal(plain.text, "Okay, that one got me.");
+    const [ending] = parseScene({ turns: [
+      { speaker: "S1", text: "That was my best joke [chuckle]", energy: 0.7, sources: [] },
+      { speaker: "S2", text: "It was not.", energy: 0.5, sources: [] },
+    ] }, { ...rules, style: { tone: "playful", tags: true } });
+    assert.equal(ending.text, "That was my best joke. [chuckle]");
   });
 
   test("a playful scene must laugh, move its energy, and not overdo the tags", () => {
@@ -84,6 +89,8 @@ describe("script checks", () => {
 
     const tagged = lively.map(item => ({ ...item, text: `[chuckle] ${item.text.replace(/^\[laugh\] /, "")}` }));
     assert.match(sceneIssues(tagged, playful).join(), /sound tags in 8 turns/);
+    const afterFact = lively.map((item, i) => (i === 3 ? { ...item, text: "It scores twenty eight point four. [laugh]" } : item));
+    assert.match(sceneIssues(afterFact, playful).join(), /ends with a laugh/);
     assert.equal(sceneIssues(flat, rules).filter(issue => /flat|laughs/.test(issue)).length, 0);
   });
 
@@ -97,8 +104,12 @@ describe("script checks", () => {
     assert.doesNotMatch(sceneSystem(speakers), /light moments|\[laugh\]/);
     assert.match(editorSystem(speakers, withTags), /removes the fun has failed/);
     assert.match(outlineSystem(3), /"mood"/);
-    const outline = { title: "T", scenes: [{ title: "A", goal: "g", mood: "fast and excited", noteIds: ["N1"] }] };
-    assert.match(scenePrompt({ documentTitle: "D", outline, index: 0, notes, speakers, previous: [], covered: [], words: 100 }), /Mood: fast and excited/);
+    assert.match(outlineSystem(3), /"banter"/);
+    assert.match(sceneSystem(speakers, withTags), /always a reaction to something funny/);
+    const outline = { title: "T", scenes: [{ title: "A", goal: "g", mood: "fast and excited", banter: "Sam teases Ashu", noteIds: ["N1"] }] };
+    const brief = scenePrompt({ documentTitle: "D", outline, index: 0, notes, speakers, previous: [], covered: [], words: 100, playful: true });
+    assert.match(brief, /Mood: fast and excited/);
+    assert.match(brief, /Light moment: Sam teases Ashu/);
   });
 
   test("the outline drops unknown and repeated notes", () => {
