@@ -2,7 +2,8 @@ import type http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { listProfiles } from "../voice-clone/profile.js";
-import { checkEngine, checkTone, createEpisode, formatTime, MAX_SPEAKERS, MIN_SPEAKERS, runEpisode, type EpisodeConfig, type Stage } from "./pipeline.js";
+import { listStyles } from "./style.js";
+import { checkEngine, checkFormat, checkTone, createEpisode, formatTime, MAX_SPEAKERS, MIN_SPEAKERS, runEpisode, type EpisodeConfig, type Stage } from "./pipeline.js";
 import { isUrl, MAX_DOCUMENT_BYTES } from "./source.js";
 import { readJson } from "./store.js";
 import { AI_VOICE } from "./voices.js";
@@ -157,6 +158,7 @@ export async function handlePodcastRoute(
       voices,
       limits: { minSpeakers: MIN_SPEAKERS, maxSpeakers: MAX_SPEAKERS, documentMb: MAX_DOCUMENT_BYTES / 1024 / 1024 },
       groqReady: Boolean(process.env.GROQ_API_KEY?.trim()),
+      styles: listStyles(root),
       job: podcastJob,
       episodes: listEpisodes(root),
     });
@@ -188,6 +190,8 @@ export async function handlePodcastRoute(
         minutes,
         tone: checkTone(body.tone),
         engine: checkEngine(body.engine),
+        format: checkFormat(body.format, body.style ? String(body.style) : undefined),
+        ...(body.style ? { style: String(body.style) } : {}),
       },
       root
     );

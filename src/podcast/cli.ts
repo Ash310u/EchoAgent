@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadEnvFile } from "../load-env.js";
 import { closeCloneEngines } from "../voice-clone/engine.js";
-import { checkEngine, checkTone, createEpisode, formatTime, runEpisode } from "./pipeline.js";
+import { checkEngine, checkFormat, checkTone, createEpisode, formatTime, runEpisode } from "./pipeline.js";
 
 const HELP = `Podcast Studio: turn a paper into a conversation between your voices.
 
@@ -20,6 +20,10 @@ const HELP = `Podcast Studio: turn a paper into a conversation between your voic
                        highs and lows; serious: explanation only
   --engine E           turbo (default): laughs and sighs on cue; standard:
                        the Studio's original model
+  --format F           panel (default): everyone discusses; interview: the
+                       first voice hosts and asks, the second explains
+  --style S            talk like a show learned with npm run podcast:style
+                       (implies --format interview)
   --resume <folder>    continue a stopped episode; finished steps are kept
 
 Needs GROQ_API_KEY in .env (see .env.example).`;
@@ -42,7 +46,7 @@ async function main(): Promise<void> {
   if (dir) {
     if (!fs.existsSync(path.join(dir, "episode.json"))) throw new Error(`${dir} is not an episode folder.`);
   } else {
-    const valued = new Set(["--voices", "--names", "--minutes", "--tone", "--engine"]);
+    const valued = new Set(["--voices", "--names", "--minutes", "--tone", "--engine", "--format", "--style"]);
     const source = args.find((arg, index) => !arg.startsWith("--") && !valued.has(args[index - 1]));
     if (!source) throw new Error("Give a file or a web address.");
     const minutes = Number(option(args, "minutes") ?? 5);
@@ -54,6 +58,8 @@ async function main(): Promise<void> {
       minutes,
       tone: checkTone(option(args, "tone")),
       engine: checkEngine(option(args, "engine")),
+      format: checkFormat(option(args, "format"), option(args, "style")),
+      ...(option(args, "style") ? { style: option(args, "style") } : {}),
     });
   }
   console.log(`Episode folder: ${path.relative(process.cwd(), dir)}`);

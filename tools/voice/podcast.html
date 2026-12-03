@@ -114,6 +114,10 @@
     <div class="row" style="margin-top:10px">
       <button id="add" class="small">+ Add a speaker</button>
       <span class="slider">Length <input id="minutes" type="number" min="1" max="30" value="5"> minutes</span>
+      <span class="slider">Show <select id="show" title="Interview: the first speaker hosts and asks, the second explains. A learned style talks like the show it was learned from.">
+        <option value="panel">Panel discussion</option>
+        <option value="interview">Interview</option>
+      </select></span>
       <span class="slider">Style <select id="tone" title="Playful adds jokes, teasing and laughter, with highs and lows">
         <option value="playful" selected>Playful: jokes and laughs</option>
         <option value="serious">Serious: just the explanation</option>
@@ -156,6 +160,12 @@ async function api(path, options = {}) {
 }
 
 const SPARE_NAMES = ["Sam", "Maya", "Kabir"];
+
+/** "panel", "interview", or "style:<name>" for an interview in a learned style. */
+function showChoice() {
+  const value = $("show").value;
+  return value.startsWith("style:") ? { format: "interview", style: value.slice(6) } : { format: value };
+}
 
 function defaultName(voice) {
   const name = voice === "ai" ? "Alex" : voice.charAt(0).toUpperCase() + voice.slice(1);
@@ -241,6 +251,7 @@ $("go").onclick = async () => {
         names: speakers.map(item => item.name),
         minutes: Number($("minutes").value),
         tone: $("tone").value,
+        ...showChoice(),
       }),
     });
     poll();
@@ -343,6 +354,7 @@ function poll() {
   const state = await refresh();
   voices = state.voices;
   limits = state.limits;
+  for (const style of state.styles || []) $("show").add(new Option(`Interview, ${style} style`, `style:${style}`));
   const first = voices.find(voice => voice.id !== "ai");
   castRow(first ? first.id : voices[0].id);
   castRow("ai");
