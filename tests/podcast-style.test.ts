@@ -103,7 +103,8 @@ describe("interview format", () => {
     assert.match(issues, /asks only 0 question/);
     assert.match(issues, /never just reacts/);
     assert.match(issues, /Ashu explaining at length/);
-    assert.match(issues, /"our results"/);
+    assert.match(issues, /says "our"/);
+    assert.match(issues, /no weird or what-if question/);
   });
 
   test("a good interview scene passes, and one-word reactions are fine on Turbo", () => {
@@ -112,12 +113,31 @@ describe("interview format", () => {
       turn("S1", "Okay, so what did they actually test?", 0.6),
       turn("S2", explain, 0.5),
       turn("S1", "Wow.", 0.8),
-      turn("S1", "Wait, could it translate my dog's barking?", 0.7),
+      turn("S1", "Wait, could it translate my dog's barking?", 0.8),
       turn("S2", `[laugh] Sadly no. ${explain}`, 0.7),
       turn("S1", "Huh. Fair enough.", 0.3),
     ];
     const issues = sceneIssues(good, rules).filter(issue => /speaks|question|reacts|explaining|authors|too short/.test(issue));
     assert.deepEqual(issues, []);
     assert.match(sceneIssues([turn("S1", "Wow."), turn("S2", explain)], { ...rules, style: { tone: "playful", tags: false, format: "interview" } }).join(), /too short/);
+  });
+
+  test("nodding hosts, laughs at plain facts, guest 'we' and broken numbers are sent back", () => {
+    const explain = "The authors tested it on two translation tasks and the model beat every earlier system while training much faster.";
+    const issues = sceneIssues([
+      turn("S1", "So what did they test?", 0.5),
+      turn("S2", `${explain} Then we scale the scores, reaching ninety zero point four.`, 0.3),
+      turn("S1", "[laugh] Crazy, huh?", 0.7),
+      turn("S2", explain, 0.4),
+      turn("S1", "Makes sense.", 0.5),
+      turn("S2", explain, 0.4),
+      turn("S1", "Impressive.", 0.5),
+      turn("S2", explain, 0.4),
+      turn("S1", "Sounds huge.", 0.5),
+    ], rules).join("\n");
+    assert.match(issues, /mostly just nods/);
+    assert.match(issues, /laughs at a calm, plain line/);
+    assert.match(issues, /says "we"/);
+    assert.match(issues, /"ninety zero"/);
   });
 });

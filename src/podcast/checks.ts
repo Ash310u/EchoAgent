@@ -133,6 +133,8 @@ export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
     const symbol = turn.text.match(UNSPEAKABLE);
     if (symbol) issues.push(`${quote(turn)} contains "${symbol[0]}", which cannot be spoken; say the idea in words.`);
     if (/\b\d/.test(turn.text)) issues.push(`${quote(turn)} contains digits; write numbers as they are spoken.`);
+    const broken = turn.text.match(BROKEN_NUMBER);
+    if (broken) issues.push(`${quote(turn)} says "${broken[0]}"; a number such as 90.4 is "ninety point four".`);
     const formula = turn.text.match(SPOKEN_FORMULA);
     if (formula) issues.push(`${quote(turn)} reads out a formula ("${formula[0]}"); explain the idea instead.`);
     if (STOCK_OPENING.test(turn.text)) issues.push(`${quote(turn)} opens with a stock phrase; react to the content instead.`);
@@ -158,7 +160,13 @@ function minWords(rules: SceneRules): number {
 }
 
 /** The guest knows the document but never claims to have written it. */
-const AUTHORSHIP = /\b(?:our|my) (?:paper|study|work|results?|model|experiments?|team)\b|\bwe (?:found|showed|propose[ds]?|trained|tested|built|designed|introduced?|ran|wrote)\b|\bI (?:wrote|designed|trained|built|ran)\b/i;
+const AUTHORSHIP = /\b(?:we|we're|we've|our|ours|us)\b|\bmy (?:paper|study|work|results?|model|experiments?|team)\b|\bI (?:wrote|designed|trained|built|ran)\b/i;
+/** A question that leaves the paper's own ground: a what-if, an odd scenario. */
+const WILD_QUESTION = /\b(?:what if|imagine|suppose|picture|could (?:it|you|this|that|they)|would (?:it|you|this|that)|is it possible)\b[^?]*\?/i;
+/** A host who only says "Makes sense." for several turns is not interviewing. */
+const MAX_REACTION_SHARE = 0.6;
+/** "ninety zero point four" for 90.4: a tens word cannot be followed by zero. */
+const BROKEN_NUMBER = /\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) zero\b/i;
 /** A host turn this long is explaining, which is the guest's job. */
 const HOST_EXPLAINS_WORDS = 55;
 
@@ -176,6 +184,13 @@ function interviewIssues(turns: Turn[], rules: SceneRules, quote: (turn: Turn) =
   }
   const questions = hostTurns.filter(turn => turn.text.includes("?")).length;
   if (questions < 2) issues.push(`${host.name} asks only ${questions} question(s); the host drives the scene with questions.`);
+  if (!hostTurns.some(turn => WILD_QUESTION.test(turn.text))) {
+    issues.push(`${host.name} asks no weird or what-if question; add one, such as an odd scenario from everyday life, and let ${guest.name} answer it seriously from the notes.`);
+  }
+  const reactions = hostTurns.filter(turn => countWords(turn.text) <= 4 && !turn.text.includes("?")).length;
+  if (hostTurns.length >= 4 && reactions / hostTurns.length >= MAX_REACTION_SHARE) {
+    issues.push(`${host.name} mostly just nods (${reactions} of ${hostTurns.length} turns); follow reactions with a real question.`);
+  }
   if (!hostTurns.some(turn => countWords(turn.text) <= 6)) {
     issues.push(`${host.name} never just reacts; add quick reactions of a few words after ${guest.name}'s explanations.`);
   }
@@ -186,7 +201,7 @@ function interviewIssues(turns: Turn[], rules: SceneRules, quote: (turn: Turn) =
   }
   for (const turn of turns.filter(item => item.speaker === guest.id)) {
     const claim = turn.text.match(AUTHORSHIP);
-    if (claim) issues.push(`${quote(turn)} says "${claim[0]}", as if ${guest.name} wrote the document; say "the authors" or "the paper".`);
+    if (claim) issues.push(`${quote(turn)} says "${claim[0]}", as if ${guest.name} wrote the document or worked on it; say "the authors", "the model" or "they".`);
   }
   return issues;
 }
@@ -207,6 +222,13 @@ function playfulIssues(turns: Turn[], style: ScriptStyle, quote: (turn: Turn) =>
   const tags = turns.flatMap(turn => tagsIn(turn.text));
   if (!tags.some(tag => LAUGH_TAGS.includes(tag))) {
     issues.push("Nobody laughs in this scene; add a light moment and let someone react with [laugh] or [chuckle].");
+  }
+  for (const [index, turn] of turns.entries()) {
+    const before = turns[index - 1];
+    // Energy is the writer's own mark of an amused or excited line.
+    if (/^\[(?:laugh|chuckle)\]/.test(turn.text) && before && before.speaker !== turn.speaker && before.energy < 0.6) {
+      issues.push(`${quote(turn)} laughs at a calm, plain line; a laugh answers something funny, so make the line before it a joke (energy 0.6 or more) or drop the laugh.`);
+    }
   }
   for (const turn of turns) {
     if (/\[(?:laugh|chuckle)\]\s*$/.test(turn.text)) {
