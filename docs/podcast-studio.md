@@ -8,11 +8,38 @@ for example, the engine's built-in AI voice.
 npm run podcast -- https://arxiv.org/abs/1706.03762                 # ashu + ai, 5 minutes
 npm run podcast -- paper.pdf --voices ashu,ai --names Ashu,Alex --minutes 8
 npm run podcast -- slides.pptx --voices ashu,ai,sam                  # 3 speakers
+npm run podcast -- paper.pdf --voices ashu,ashu --names Ashu,Sam     # one voice, two people
+npm run podcast -- paper.pdf --tone serious --engine standard        # the earlier, plain style
 npm run podcast -- --resume podcasts/20261202-0530-1706-03762        # continue a stopped run
 ```
 
 Or open Voice Studio (`npm start`) and click **🎧 Podcast Studio**: paste a
-link or drop a file, choose the speakers, and press **Make the episode**.
+link or drop a file, choose the speakers and the style, and press **Make the episode**.
+
+## Tone and voice engine
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--tone` | `playful`: jokes, gentle teasing, laughter, and energy that rises and falls; `serious`: the explanation only | `playful` |
+| `--engine` | `turbo`: Chatterbox Turbo, which performs sound tags; `standard`: the Studio's own cloning model | `turbo` |
+
+With the playful tone on Turbo the writer may put sound tags in a line, and
+the voice performs them instead of reading them: `[laugh]`, `[chuckle]`,
+`[sigh]`, `[gasp]`, and `[happy]`, `[surprised]`, `[sarcastic]` to colour a
+sentence. Other bracketed text is removed. Every scene needs at least one
+laugh, about one tag in four turns, and a spread of energy from quiet (0.2)
+to laughing (0.9); the checks send a scene back if it is flat. The outline
+gives each scene a mood ("fast and excited", "slow and thoughtful"), and
+neighbouring scenes differ, so the episode has highs and lows as a whole.
+
+Turbo has no exaggeration setting, so a line's energy is carried in three
+other ways: its loudness (up to ±3 dB after the speakers are levelled), its
+sampling temperature (livelier when excited), and the pause before it.
+
+Turbo clones from the profile's `reference.wav`, not `conds.pt`; it needs
+about 2.7 GB of GPU memory and speaks about 2.5 times faster than real time.
+Episodes made before these options keep their serious tone and standard
+engine when resumed.
 
 ## Setup
 
@@ -29,7 +56,7 @@ link or drop a file, choose the speakers, and press **Make the episode**.
 | --- | --- |
 | Documents | PDF, PPTX (slides and speaker notes), DOCX, HTML, TXT, Markdown |
 | Web addresses | any of the above; arXiv abstract pages are fetched as the full paper |
-| Speakers | 2 to 4 different voices, in order: host, guest, skeptic, newcomer |
+| Speakers | 2 to 4, in order: host, guest, skeptic, newcomer. A voice may play more than one of them; each needs its own name, and in the playful tone each has a different sense of humour |
 
 Each episode gets its own folder in `podcasts/` (not committed to git):
 
@@ -63,10 +90,10 @@ flowchart LR
 | --- | --- | --- |
 | Read | `src/podcast/source.ts`, `tools/python/extract_document.py` | The type is decided by content. Documents are untrusted: the extractor runs with `python -I`, unpacks nothing to disk, and refuses XML with a DTD. |
 | Write | `src/podcast/writer.ts`, `prompts.ts`, `groq.ts` | Notes for each 10,000-character part, then an outline, then one scene at a time. Every request stays under the free tier's 8,000 tokens a minute; on a rate limit the client waits as long as Groq asks. |
-| Check | `src/podcast/checks.ts` | Replaces a human review. Code repairs what it can and lists problems: digits, symbols, formulas read aloud, stock phrases, strict alternation, missing names, wrong length. An editor pass then checks every line against the notes and fixes the list. If the editor fails, the checked draft is kept. |
-| Plan | `src/podcast/timeline.ts` | Each turn becomes one or more clips. The array order is the playing order, and one speaker may own several clips in a row. Turn energy sets the engine's expressiveness. |
-| Speak | `src/podcast/render.ts`, `tools/python/voice_clone.py serve` | One worker loads the model once and switches between voices per request, so 2 or 4 speakers use the same GPU memory (about 2.4 GB). Finished clips are reused. |
-| Mix | `src/podcast/mix.ts` | One gain per speaker from the median loudness of their clips, then the clips in order with pauses, then a peak limiter. |
+| Check | `src/podcast/checks.ts`, `tags.ts` | Replaces a human review. Code repairs what it can and lists problems: digits, symbols, formulas read aloud, stock phrases, strict alternation, missing names, wrong length; for the playful tone also flat energy, no laughter, laughter written as "haha", and too many tags. An editor pass then checks every line against the notes and fixes the list. If the editor fails, the checked draft is kept. |
+| Plan | `src/podcast/timeline.ts` | Each turn becomes one or more clips. The array order is the playing order, and one speaker may own several clips in a row. Turn energy sets the clip's loudness, its pause, and the engine's expressiveness (standard) or temperature (Turbo). |
+| Speak | `src/podcast/render.ts`, `tools/python/voice_clone.py serve` | One worker loads the model (standard or Turbo) once and switches between voices per request, so 2 or 4 speakers use the same GPU memory. Finished clips are reused. |
+| Mix | `src/podcast/mix.ts` | One gain per speaker from the median loudness of their clips, plus each clip's energy gain, then the clips in order with pauses, then a peak limiter. |
 
 ### Pauses
 
@@ -74,6 +101,9 @@ flowchart LR
 | --- | --- |
 | pieces of one long turn | 180 ms |
 | two people | 320 ms |
+| a reply that starts with a laugh | 90 ms |
+| two people, both excited (energy 0.65 or more) | 200 ms |
+| before a calm reply (energy 0.35 or less) | 520 ms |
 | two turns of the same person | 520 ms |
 | scenes | 850 ms |
 
@@ -102,7 +132,11 @@ five-minute episode of a 30-page paper uses roughly 40,000 to 60,000 tokens.
 - English only, like the voice engine.
 - Clips play one after another; speakers never talk over each other.
 - Each clip is spoken without hearing the one before it, so reactions are
-  in the words more than in the tone.
+  in the words and tags more than in the tone.
+- A laugh is short (about half a second to a second and a half) and comes
+  from the same voice as the words; nobody laughs while someone else talks.
+- When one voice plays two people, only names, roles and humour tell them
+  apart; the sound is the same.
 
 ## Consent
 

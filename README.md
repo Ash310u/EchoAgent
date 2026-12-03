@@ -53,7 +53,8 @@ is present), then `npm start`. macOS: double-click `install/voice.command`.
 
 Turn a research paper into a conversation between your cloned voice and an
 AI voice (or 2 to 4 voices in all): `npm run podcast -- <pdf, pptx or URL>`,
-or **🎧 Podcast Studio** in Voice Studio. The dialogue is written with a Groq
+or **🎧 Podcast Studio** in Voice Studio. By default the script is playful,
+with jokes and laughter that the Turbo voice engine performs. The dialogue is written with a Groq
 model (`GROQ_API_KEY` in `.env`); the voices are made on this computer. See
 [docs/podcast-studio.md](docs/podcast-studio.md).
 
