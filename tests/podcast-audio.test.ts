@@ -6,7 +6,8 @@ import { describe, test } from "node:test";
 import { speakerGains } from "../src/podcast/mix.js";
 import { castSpeakers, episodeFolder } from "../src/podcast/pipeline.js";
 import { pruneClips, renderClips } from "../src/podcast/render.js";
-import { buildTimeline, exaggerationFor, PAUSES } from "../src/podcast/timeline.js";
+import { normalizeTags, stripTags, tagsIn } from "../src/podcast/tags.js";
+import { buildTimeline, DYNAMIC_PAUSES, exaggerationFor, gainFor, PAUSES, temperatureFor } from "../src/podcast/timeline.js";
 import type { Speaker, Turn } from "../src/podcast/types.js";
 import { DEFAULT_SETTINGS } from "../src/voice-clone/profile.js";
 
@@ -61,6 +62,52 @@ describe("timeline", () => {
     assert.equal(exaggerationFor(0.5, 0.5), 0.5);
     assert.equal(exaggerationFor(0.5, 0.8), 0.68);
     assert.equal(exaggerationFor(0.25, 0.3), 0.25);
+  });
+
+  test("energy makes lines louder or softer, and Turbo livelier or steadier", () => {
+    assert.equal(gainFor(0.5), 0);
+    assert.equal(gainFor(0.8), 3);
+    assert.equal(gainFor(0.3), -2);
+    assert.equal(gainFor(0.1), -3);
+    assert.equal(temperatureFor(0.5), 0.8);
+    assert.ok(temperatureFor(0.8) > 0.8 && temperatureFor(0.3) < 0.8);
+  });
+
+  test("the rhythm follows the mood: laughs land fast, calm lines wait", () => {
+    const clips = buildTimeline(
+      [
+        turn("S1", "So they trained it on the whole internet.", 0, 0.7),
+        turn("S2", "[laugh] Of course they did.", 0, 0.7),
+        turn("S1", "And it still could not count letters.", 0, 0.7),
+        turn("S2", "Which is pretty funny, honestly.", 0, 0.7),
+        turn("S1", "But here is the serious part.", 0, 0.3),
+      ],
+      speakers,
+      voices,
+      "turbo"
+    );
+    assert.deepEqual(clips.map(clip => clip.pauseBeforeMs), [0, DYNAMIC_PAUSES.laugh, DYNAMIC_PAUSES.banter, DYNAMIC_PAUSES.banter, DYNAMIC_PAUSES.thoughtful]);
+  });
+
+  test("sound tags reach Turbo, but never the standard engine", () => {
+    const line = [turn("S1", "Wait, really? [chuckle] That is bold.")];
+    assert.equal(buildTimeline(line, speakers, voices, "turbo")[0].spokenText, "Wait, really? [chuckle] That is bold.");
+    assert.equal(buildTimeline(line, speakers, voices)[0].spokenText, "Wait, really? That is bold.");
+    const [turbo] = buildTimeline(line, speakers, voices, "turbo");
+    assert.equal(turbo.temperature, 0.8);
+    assert.equal(buildTimeline(line, speakers, voices)[0].temperature, undefined);
+  });
+
+  test("a tag on its own joins the sentence next to it", () => {
+    const long = `${Array.from({ length: 6 }, (_, i) => `This is sentence number ${i + 1} of a long turn, padded with words.`).join(" ")} [laugh]`;
+    const clips = buildTimeline([turn("S1", long)], speakers, voices, "turbo");
+    assert.ok(clips.every(clip => /[a-z]/i.test(stripTags(clip.spokenText))));
+    assert.ok(clips[clips.length - 1].spokenText.endsWith("[laugh]"));
+  });
+
+  test("only known sound tags survive", () => {
+    assert.equal(normalizeTags("[Laugh] No way. [applause] Really [SIGH]."), "[laugh] No way. Really [sigh].");
+    assert.deepEqual(tagsIn("[laugh] ok [chuckle] [dance]"), ["laugh", "chuckle"]);
   });
 });
 

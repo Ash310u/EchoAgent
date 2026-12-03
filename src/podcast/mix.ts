@@ -6,7 +6,7 @@ import type { Clip } from "./timeline.js";
 
 /**
  * Joins the clips into the episode: every speaker at the same loudness,
- * clips one after another with the planned pauses, peaks limited, then WAV
+ * louder or softer lines where the energy rises or falls, clips one after another with the planned pauses, peaks limited, then WAV
  * and MP3 exports.
  */
 
@@ -86,7 +86,10 @@ export async function mixEpisode(options: {
   let cursor = 0;
   for (const [index, clip] of clips.entries()) {
     const leveled = path.join(leveledDir, `${String(index).padStart(4, "0")}.wav`);
-    await ffmpeg(["-y", "-i", files[index], "-af", `volume=${gains[clip.speaker] ?? 0}dB`, "-c:a", "pcm_s16le", leveled]);
+    // One gain per speaker evens out the voices; the clip's own gain then
+    // puts back the highs and lows of the conversation.
+    const volume = Math.round(((gains[clip.speaker] ?? 0) + (clip.gainDb ?? 0)) * 10) / 10;
+    await ffmpeg(["-y", "-i", files[index], "-af", `volume=${volume}dB`, "-c:a", "pcm_s16le", leveled]);
     const measured = await probeAudio(leveled);
     cursor += index === 0 ? 0 : clip.pauseBeforeMs;
     placed.push({ ...clip, file: files[index], startMs: cursor, endMs: cursor + measured.durationMs });

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { polishSpeech } from "../audio.js";
-import { CloneVoiceEngine } from "../voice-clone/engine.js";
+import { CloneVoiceEngine, type EngineModel } from "../voice-clone/engine.js";
 import { DEFAULT_SETTINGS } from "../voice-clone/profile.js";
 import type { Clip } from "./timeline.js";
 import type { CastVoice } from "./voices.js";
@@ -18,6 +18,7 @@ export type RenderOptions = {
   clips: Clip[];
   voices: Record<string, CastVoice>;
   dir: string;
+  model?: EngineModel;
   root?: string;
   log?: (message: string) => void;
   /** Called after each clip with how many are finished. */
@@ -41,10 +42,11 @@ export async function renderClips(options: RenderOptions): Promise<string[]> {
   if (missing.length === 0) return files;
 
   const engineVoices = Object.fromEntries(
-    Object.entries(voices).map(([id, voice]) => [id, { conds: voice.conds, settings: voice.settings }])
+    Object.entries(voices).map(([id, voice]) => [id, { conds: voice.conds, reference: voice.reference, settings: voice.settings }])
   );
-  const engine = new CloneVoiceEngine("podcast", "", DEFAULT_SETTINGS, options.root ?? process.cwd(), options.command, engineVoices);
-  log("Loading the voice engine…");
+  const model = options.model ?? "standard";
+  const engine = new CloneVoiceEngine("podcast", "", DEFAULT_SETTINGS, options.root ?? process.cwd(), options.command, engineVoices, model);
+  log(`Loading the voice engine (${model})…`);
   const { device } = await engine.start();
   log(`Voice engine ready on ${device}`);
   const started = Date.now();
@@ -57,7 +59,8 @@ export async function renderClips(options: RenderOptions): Promise<string[]> {
         try {
           const settings = voices[clip.voice].settings;
           // A new seed on a retry gives the engine a fresh take.
-          const result = await engine.synthesize(clip.spokenText, temp, settings.seed + (attempt - 1) * 7919, { exaggeration: clip.exaggeration }, clip.voice);
+          const delivery = clip.temperature === undefined ? { exaggeration: clip.exaggeration } : { temperature: clip.temperature };
+          const result = await engine.synthesize(clip.spokenText, temp, settings.seed + (attempt - 1) * 7919, delivery, clip.voice);
           spokenSec += result.durationSec;
           break;
         } catch (error) {
