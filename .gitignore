@@ -13,3 +13,6 @@ voices/*
 podcasts/
 __pycache__/
 *.pyc
+
+# Podcast style sources: downloaded audio and transcripts stay local
+styles/*/work/
