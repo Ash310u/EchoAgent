@@ -1,5 +1,5 @@
 import { SOUND_TAGS } from "./tags.js";
-import type { Note, Outline, ScriptStyle, Speaker, Turn } from "./types.js";
+import type { Note, Outline, ScriptStyle, Speaker, StyleGuide, Turn } from "./types.js";
 
 /** Every prompt and reply shape used to write an episode. */
 
@@ -117,8 +117,40 @@ A: "[sigh] Of course it is. Go on, ruin the joke with science."`
 }`;
 }
 
+/** The host asks, the guest explains; the goal is that the listener understands. */
+function interviewRules(speakers: Speaker[]): string {
+  const [host, guest] = speakers;
+  return `
+This is an interview. ${host.name} (${host.id}) hosts; ${guest.name} (${guest.id}) knows the document inside out.
+- The host asks and reacts; the guest explains. The host never explains the document. He may sum up what he just heard in plainer words, guess and get it wrong, joke, or react.
+- The host asks what a curious listener would ask: basic questions, what it means in real life, at least one weird or absurd what-if in every scene, and now and then a challenge such as how they know that or whether it really holds. The guest takes every question seriously and answers from the notes. A wild question gets a real answer, then the guest brings it back to the document, often with an everyday comparison.
+- The guest never says or hints that they wrote the document or worked on it: it is "the paper" and "the authors", never "we" or "our".
+- Over the whole episode the listener comes to understand the problem, the idea, how it works, the results and the limits.`;
+}
+
+function percent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+/** A show style learned from real episodes: behaviour only, never their words. */
+function guideRules(guide: StyleGuide): string {
+  const markers = Object.entries(guide.hostMarkers)
+    .filter(([, rate]) => rate >= 0.1)
+    .map(([marker]) => `"${marker}"`)
+    .join(", ");
+  return `
+The show's style, learned from real episodes. Copy the behaviour, never any words, names or catchphrases:
+- The host speaks about ${percent(guide.hostWordShare)} of the words. About ${percent(guide.hostReactionRate)} of his turns are quick reactions of one to five words. His other turns are short, around ${guide.hostMedianWords} words, with an occasional longer riff where he thinks out loud. The guest's turns are longer, usually ${guide.guestMedianWords} to about seventy words.
+- The host talks casually${markers ? `, with small words such as ${markers} now and then` : ""}.
+${guide.rules.map(rule => `- ${rule}`).join("\n")}
+Sequences that keep it alive:
+${guide.recipes.map(recipe => `- ${recipe}`).join("\n")}
+Where these differ from the other rules here, the other rules win.`;
+}
+
 export function sceneSystem(speakers: Speaker[], style: ScriptStyle = SERIOUS): string {
   const playful = style.tone === "playful";
+  const interview = style.format === "interview";
   return `You write the dialogue of a podcast in which ${speakers.length} people discuss a document. A voice engine speaks every line exactly as you write it.
 
 Speakers:
@@ -126,12 +158,12 @@ ${speakers.map(speaker => `- ${speaker.id} is ${speaker.name}, ${speaker.role}`)
 
 Make it a real conversation, not a lecture cut into pieces:
 - Each turn reacts to what was just said: answer it, question it, build on it, sum it up in plainer words, or push back.
-- Vary the rhythm. Mix short reactions of 5 to 12 words with explanations of 20 to 55 words. Now and then one person speaks twice in a row, for example to add an afterthought. Do not simply alternate.
+- Vary the rhythm. Mix short reactions${interview && style.tags ? "" : " of 5 to 12 words"} with explanations of 20 to 55 words. Now and then one person speaks twice in a row, for example to add an afterthought. Do not simply alternate.
 - Include at least one honest challenge or disagreement when the notes support it. It must come from the notes, such as a limitation, a trade-off or a narrow test, and get a real answer. Never invent a weakness.
 - The listener is smart but new to the field. Explain each technical word and each score the first time it appears, and say whether higher or lower is better. Pick a few ideas and make them clear instead of listing every detail.
 - Use an everyday comparison where it helps, and make sure it fits the facts.
 - Avoid stock phrases such as "Great question", "Absolutely", "Exactly" and "That's fascinating". Use names rarely, and never as a way to start every turn.
-${playful ? playfulRules(style) : ""}
+${interview ? interviewRules(speakers) : ""}${style.guide ? guideRules(style.guide) : ""}${playful ? playfulRules(style) : ""}
 Be accurate:
 - Every fact and number must come from the notes. If the notes do not say something, the speakers do not know it and may say so.
 - Do not turn a result on one test into a general claim.
@@ -139,7 +171,7 @@ Be accurate:
 - "sources" lists the ids of the notes a turn relies on. Use an empty list only when a turn states no fact from the document.
 
 Write for the ear:
-- Plain spoken English with contractions. Full sentences with normal punctuation, and at least ${playful ? "3" : "4"} words in every turn.
+- Plain spoken English with contractions. Full sentences with normal punctuation, and at least ${style.tags && interview ? "one word" : playful ? "3 words" : "4 words"} in every turn.
 - Write numbers as they are spoken: "twenty eight point four", "three and a half days", "ninety percent".
 - No symbols, formulas, markdown, links, citations, emoji, stage directions, ${style.tags ? "or filler sounds written as words such as \"hmm\", \"uh\" or \"haha\"; laughter is a sound tag" : "sound effects, or filler sounds such as \"hmm\", \"uh\" or \"haha\""}.
 - Never read out a formula, a variable name such as Q, K or d model, or notation such as "O of n". Say what the idea does and why it helps, in everyday words.

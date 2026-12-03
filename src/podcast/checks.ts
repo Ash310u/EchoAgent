@@ -128,8 +128,8 @@ export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
   for (const turn of turns) {
     const words = countWords(turn.text);
     if (words > MAX_TURN_WORDS) issues.push(`${quote(turn)} is longer than ${MAX_TURN_WORDS} words; let others react.`);
-    // Very short lines make the voice engine ramble.
-    if (words < MIN_TURN_WORDS) issues.push(`${quote(turn)} is too short; write at least 4 words.`);
+    // Very short lines make the standard engine ramble; Turbo says them cleanly.
+    if (words < minWords(rules)) issues.push(`${quote(turn)} is too short; write at least ${minWords(rules) + 1} words.`);
     const symbol = turn.text.match(UNSPEAKABLE);
     if (symbol) issues.push(`${quote(turn)} contains "${symbol[0]}", which cannot be spoken; say the idea in words.`);
     if (/\b\d/.test(turn.text)) issues.push(`${quote(turn)} contains digits; write numbers as they are spoken.`);
@@ -139,6 +139,7 @@ export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
   }
   if (!turns.some(turn => turn.sources.length > 0)) issues.push(`No turn names its sources, such as ${rules.notes[0]?.id}.`);
   if (rules.style?.tone === "playful") issues.push(...playfulIssues(turns, rules.style, quote));
+  if (rules.style?.format === "interview") issues.push(...interviewIssues(turns, rules, quote));
 
   const sameTwice = turns.some((turn, index) => index > 0 && turns[index - 1].speaker === turn.speaker);
   if (turns.length >= 8 && !sameTwice) {
@@ -148,6 +149,44 @@ export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
     const spoken = turns.map(turn => turn.text).join(" ").toLowerCase();
     const missing = rules.speakers.filter(speaker => !spoken.includes(speaker.name.toLowerCase()));
     if (missing.length) issues.push(`The opening never says the name ${missing.map(speaker => speaker.name).join(" or ")}.`);
+  }
+  return issues;
+}
+
+function minWords(rules: SceneRules): number {
+  return rules.style?.format === "interview" && rules.style.tags ? 1 : MIN_TURN_WORDS;
+}
+
+/** The guest knows the document but never claims to have written it. */
+const AUTHORSHIP = /\b(?:our|my) (?:paper|study|work|results?|model|experiments?|team)\b|\bwe (?:found|showed|propose[ds]?|trained|tested|built|designed|introduced?|ran|wrote)\b|\bI (?:wrote|designed|trained|built|ran)\b/i;
+/** A host turn this long is explaining, which is the guest's job. */
+const HOST_EXPLAINS_WORDS = 55;
+
+/** The host asks and reacts, the guest explains, close to the style's balance. */
+function interviewIssues(turns: Turn[], rules: SceneRules, quote: (turn: Turn) => string): string[] {
+  const issues: string[] = [];
+  const [host, guest] = rules.speakers;
+  const hostTurns = turns.filter(turn => turn.speaker === host.id);
+  const hostWords = hostTurns.reduce((sum, turn) => sum + countWords(turn.text), 0);
+  const allWords = turns.reduce((sum, turn) => sum + countWords(turn.text), 0);
+  const target = rules.style?.guide?.hostWordShare ?? 0.3;
+  const share = hostWords / Math.max(1, allWords);
+  if (share > target + 0.17) {
+    issues.push(`${host.name} speaks ${Math.round(share * 100)}% of the words; aim for about ${Math.round(target * 100)}%. ${host.name} asks and reacts, ${guest.name} explains.`);
+  }
+  const questions = hostTurns.filter(turn => turn.text.includes("?")).length;
+  if (questions < 2) issues.push(`${host.name} asks only ${questions} question(s); the host drives the scene with questions.`);
+  if (!hostTurns.some(turn => countWords(turn.text) <= 6)) {
+    issues.push(`${host.name} never just reacts; add quick reactions of a few words after ${guest.name}'s explanations.`);
+  }
+  for (const turn of hostTurns) {
+    if (countWords(turn.text) > HOST_EXPLAINS_WORDS && !turn.text.includes("?")) {
+      issues.push(`${quote(turn)} has ${host.name} explaining at length; give the explanation to ${guest.name} and let ${host.name} ask.`);
+    }
+  }
+  for (const turn of turns.filter(item => item.speaker === guest.id)) {
+    const claim = turn.text.match(AUTHORSHIP);
+    if (claim) issues.push(`${quote(turn)} says "${claim[0]}", as if ${guest.name} wrote the document; say "the authors" or "the paper".`);
   }
   return issues;
 }

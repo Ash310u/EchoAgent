@@ -43,4 +43,27 @@ export type Script = { title: string; speakers: Speaker[]; notes: Note[]; turns:
  */
 export type Tone = "playful" | "serious";
 export const TONES: readonly Tone[] = ["playful", "serious"];
-export type ScriptStyle = { tone: Tone; tags: boolean };
+/**
+ * "panel": everyone discusses the document. "interview": the first speaker
+ * hosts and only asks and reacts; the second knows the document inside out
+ * and explains it.
+ */
+export type Format = "panel" | "interview";
+export const FORMATS: readonly Format[] = ["panel", "interview"];
+
+/** What the writer is told about a show style learned from real episodes. */
+export type StyleGuide = {
+  name: string;
+  rules: string[];
+  recipes: string[];
+  /** Share of the words spoken by the host. */
+  hostWordShare: number;
+  /** Share of host turns that are short reactions. */
+  hostReactionRate: number;
+  hostMedianWords: number;
+  guestMedianWords: number;
+  /** Casual words the host uses, per 100 words, e.g. { like: 2.4 }. */
+  hostMarkers: Record<string, number>;
+};
+
+export type ScriptStyle = { tone: Tone; tags: boolean; format?: Format; guide?: StyleGuide };
