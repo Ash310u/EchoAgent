@@ -10,6 +10,7 @@ npm run podcast -- paper.pdf --voices ashu,ai --names Ashu,Alex --minutes 8
 npm run podcast -- slides.pptx --voices ashu,ai,sam                  # 3 speakers
 npm run podcast -- paper.pdf --voices ashu,ashu --names Ashu,Sam     # one voice, two people
 npm run podcast -- paper.pdf --tone serious --engine standard        # the earlier, plain style
+npm run podcast -- paper.pdf --voices ashu,ashu --names Ashu,Sam --style rogan   # interview in a learned style
 npm run podcast -- --resume podcasts/20261202-0530-1706-03762        # continue a stopped run
 ```
 
@@ -49,6 +50,43 @@ engine when resumed.
    `GROQ_MODEL` picks the model (default `openai/gpt-oss-120b`).
 3. `npm run voice:setup` once more if your engine was installed before
    Podcast Studio: it adds `pypdfium2` for reading PDFs.
+
+## Interviews and learned styles
+
+`--format interview` makes the first voice the host and the second the
+guest. The host only asks and reacts: basic questions, what it means in
+real life, at least one weird what-if per scene, and now and then a
+challenge. The guest knows the document inside out, answers from the notes,
+and never claims to have written it. By the end the listener should
+understand the problem, the idea, how it works, the results and the limits.
+
+A style teaches the writer how a real show talks:
+
+```bash
+npm run podcast:style -- build rogan <episode links or audio files>...
+npm run podcast:style -- show rogan
+npm run podcast -- paper.pdf --voices ashu,ashu --style rogan
+```
+
+| Step | Code | What happens |
+| --- | --- | --- |
+| Download | `src/podcast/style.ts` | `yt-dlp` fetches the audio of each link into `styles/<name>/work/` (not committed) |
+| Who speaks | `tools/python/analyze_style.py` | Whisper transcribes; the speaker encoder embeds every short stretch of speech; k-means splits the voices. With several episodes of one show, the host is the voice that is in all of them |
+| Measure | `measureStyle` | host share of words, turn lengths, how many host turns ask or are short reactions, casual words per 100 words |
+| Moves | Groq | each turn is labelled (basic, weird or practical question, challenge, reaction, riff, joke, summary…), and recurring patterns are described in general words |
+| Rules | Groq | 10 to 14 writing rules and 4 to 6 move sequences: behaviour only, no names, quotes or catchphrases |
+
+`styles/<name>/style.json` holds the measurements and rules, and nothing
+from the transcripts. The writer gets the rules and targets; the interview
+checks send back a scene where the host talks far more than the style's
+share, asks fewer than two questions, never just reacts, or lectures, and
+one where the guest says "we" or "our" about the paper. With Turbo, host
+reactions may be a single word ("Wow."), which it says cleanly.
+
+The `rogan` style was learned from six clips of a long-form interview show
+(88 minutes, sources listed in the file): the host speaks 28% of the words,
+a third of his turns are quick reactions, his turns are around 11 words, and
+he keeps asking for simpler words and everyday examples.
 
 ## What goes in, what comes out
 
@@ -137,6 +175,9 @@ five-minute episode of a 30-page paper uses roughly 40,000 to 60,000 tokens.
   from the same voice as the words; nobody laughs while someone else talks.
 - When one voice plays two people, only names, roles and humour tell them
   apart; the sound is the same.
+- Speaker separation in style learning is by voice only; quick overlapping
+  exchanges can be credited to the wrong person, which blurs the numbers a
+  little but not the overall shape.
 
 ## Consent
 
