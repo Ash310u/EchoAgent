@@ -21,10 +21,10 @@ const LEVEL_LABEL: Record<Readiness["level"], string> = {
 };
 
 const LEVEL_COLOR: Record<Readiness["level"], string> = {
-  insufficient: "#c0392b",
-  minimum: "#d68910",
-  recommended: "#1e8449",
-  excellent: "#117a65",
+  insufficient: "#e5484d",
+  minimum: "#d4a13d",
+  recommended: "#3fb68b",
+  excellent: "#3fb68b",
 };
 
 function bar(value: number, max: number, color: string): string {
@@ -52,7 +52,7 @@ export function renderReport(input: {
 
   const advice = readiness.advice.length
     ? `<ul>${readiness.advice.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
-    : "<p>Nothing to fix. 🎉</p>";
+    : "<p>Nothing to fix.</p>";
 
   const selftest = manifest
     ? `<h2>Self-test: does it sound like you?</h2>
@@ -92,24 +92,29 @@ ${manifest.selftest.samples
 <html lang="en"><head><meta charset="utf-8">
 <title>Voice profile: ${escapeHtml(name)}</title>
 <style>
-body{font:15px/1.5 system-ui,sans-serif;max-width:1200px;margin:2rem auto;padding:0 1rem;color:#222}
-h1{margin-bottom:.2rem}.badge{display:inline-block;padding:.3rem .8rem;border-radius:999px;color:#fff;font-weight:700}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1rem 0}
-.card{border:1px solid #ddd;border-radius:10px;padding:.8rem 1rem}.card b{font-size:1.4rem;display:block}
-.bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin-top:.4rem}.bar span{display:block;height:100%}
-table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #eee;padding:.35rem;text-align:left;vertical-align:top}
-.tag{padding:.1rem .45rem;border-radius:4px;font-size:12px;color:#fff}.ok{background:#1e8449}.ref{background:#2471a3}.bad{background:#c0392b}
-.heard{max-width:320px;color:#555}audio{height:28px;width:220px}
+:root{color-scheme:dark}
+body{font:14px/1.55 Inter,-apple-system,"Segoe UI",system-ui,sans-serif;max-width:1200px;margin:0 auto;padding:32px 28px 64px;background:#0f1012;color:#ececee;-webkit-font-smoothing:antialiased}
+h1{font-size:20px;font-weight:600;letter-spacing:-.015em;margin:0 0 6px}h2{font-size:14.5px;font-weight:600;margin:28px 0 10px}
+p,li{color:#c9ccd2}small{color:#8a8f98;font-size:12px}a{color:#4c82f7}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:4px;font-size:12px;font-weight:500;border:1px solid currentColor;margin-right:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;margin:18px 0;background:#2a2c31;border:1px solid #2a2c31;border-radius:8px;overflow:hidden}
+.card{background:#16171a;padding:12px 14px;color:#8a8f98;font-size:12.5px}.card b{font-size:18px;font-weight:600;display:block;color:#ececee;margin:2px 0}
+.bar{height:6px;background:#26282d;border-radius:3px;overflow:hidden;margin:6px 0 4px}.bar span{display:block;height:100%;border-radius:3px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;background:#16171a;border:1px solid #2a2c31;border-radius:8px;overflow:hidden}
+td,th{border-bottom:1px solid #2a2c31;padding:8px;text-align:left;vertical-align:top}th{color:#8a8f98;font-weight:500}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11.5px;font-weight:500;border:1px solid}.ok{color:#3fb68b;border-color:#1f4d3a;background:#0f2219}
+.ref{color:#4c82f7;border-color:#2b4374;background:#141c2d}.bad{color:#e5484d;border-color:#6b2427;background:#2c1516}
+.heard{max-width:320px;color:#8a8f98}audio{height:30px;width:220px}
 </style></head><body>
 <h1>Voice profile: ${escapeHtml(name)}</h1>
-<p><span class="badge" style="background:${color}">${LEVEL_LABEL[readiness.level]}</span>
+<p><span class="badge" style="color:${color}">${LEVEL_LABEL[readiness.level]}</span>
 ${manifest ? ` built ${escapeHtml(manifest.updatedAt)} on ${escapeHtml(manifest.device)}` : " (not built)"}</p>
 <div class="grid">
 <div class="card">Clean speech<b>${minutes.toFixed(1)} min</b>${bar(readiness.usableSec, READINESS.excellentSec, color)}
 <small>minimum ${READINESS.minimumSec / 60} · recommended ${READINESS.recommendedSec / 60} · excellent ${READINESS.excellentSec / 60}</small></div>
 <div class="card">Core lines<b>${Math.round(readiness.coreCoverage * 100)}%</b>${bar(readiness.coreCoverage, 1, color)}</div>
 <div class="card">Extras (optional)<b>${Math.round(readiness.narrationCoverage * 100)}%</b>${bar(readiness.narrationCoverage, 1, color)}</div>
-<div class="card">Consent line<b>${readiness.consent ? "✔ recorded" : "✘ missing"}</b></div>
+<div class="card">Consent line<b>${readiness.consent ? "Recorded" : "Missing"}</b></div>
 </div>
 <h2>What to do next</h2>
 ${advice}
