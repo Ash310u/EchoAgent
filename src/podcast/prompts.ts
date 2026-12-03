@@ -233,6 +233,7 @@ export type ScenePromptInput = {
   covered: Note[];
   words: number;
   playful?: boolean;
+  interview?: boolean;
 };
 
 export function scenePrompt(input: ScenePromptInput): string {
@@ -243,7 +244,9 @@ export function scenePrompt(input: ScenePromptInput): string {
   const name = (id: string) => speakers.find(speaker => speaker.id === id)?.name ?? id;
   const position = [
     first
-      ? `This is the opening. Start with a hook about why this matters, not with a greeting. Then have the speakers say their names (${speakers.map(speaker => speaker.name).join(", ")}) and name the document.`
+      ? input.interview
+        ? `This is the opening. ${speakers[0].name} starts with a hook about why this matters, not with a greeting, then says his own name, welcomes ${speakers[1].name} by name as someone who knows the paper well, and names the document. ${speakers[1].name} answers briefly and warmly before the questions start.`
+        : `This is the opening. Start with a hook about why this matters, not with a greeting. Then have the speakers say their names (${speakers.map(speaker => speaker.name).join(", ")}) and name the document.`
       : "Continue straight from the last lines. Do not greet, introduce anyone again, or repeat what was already explained.",
     final
       ? `This is the ending. Finish with one clear takeaway and a short goodbye${input.playful ? ", with a last bit of banter" : ""}.`

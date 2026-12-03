@@ -92,6 +92,7 @@ export async function writeScript(options: WriteOptions): Promise<Script> {
       covered: notes.filter(note => turns.some(turn => turn.sources.includes(note.id))).slice(-MAX_COVERED),
       words: rules.words,
       playful,
+      interview: style.format === "interview",
     });
     const position = `${index + 1}/${outline.scenes.length}`;
 
