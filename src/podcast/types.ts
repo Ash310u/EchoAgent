@@ -14,7 +14,8 @@ export type Speaker = {
 /** One fact taken from the document. */
 export type Note = { id: string; text: string };
 
-export type Scene = { title: string; goal: string; noteIds: string[] };
+/** `mood` sets the scene's place in the episode's highs and lows. */
+export type Scene = { title: string; goal: string; mood: string; noteIds: string[] };
 
 export type Outline = { title: string; scenes: Scene[] };
 
@@ -22,7 +23,7 @@ export type Outline = { title: string; scenes: Scene[] };
 export type Turn = {
   speaker: string;
   text: string;
-  /** Delivery from 0.3 (calm) to 0.8 (excited). */
+  /** Delivery from 0.2 (quiet, thoughtful) to 0.9 (laughing, amazed). */
   energy: number;
   /** Notes the turn is based on; empty for small talk. */
   sources: string[];
@@ -31,3 +32,12 @@ export type Turn = {
 };
 
 export type Script = { title: string; speakers: Speaker[]; notes: Note[]; turns: Turn[] };
+
+/**
+ * How the conversation sounds. "playful" adds jokes, teasing and laughter;
+ * "serious" keeps to the explanation. `tags` is on when the voice engine
+ * (Turbo) can perform sound tags such as [laugh].
+ */
+export type Tone = "playful" | "serious";
+export const TONES: readonly Tone[] = ["playful", "serious"];
+export type ScriptStyle = { tone: Tone; tags: boolean };

@@ -1,4 +1,5 @@
-import type { Note, Outline, Scene, Speaker, Turn } from "./types.js";
+import { LAUGH_TAGS, normalizeTags, stripTags, tagsIn } from "./tags.js";
+import type { Note, Outline, Scene, ScriptStyle, Speaker, Turn } from "./types.js";
 
 /**
  * Checks on what the model wrote. They stand in for a human review: each one
@@ -8,19 +9,28 @@ import type { Note, Outline, Scene, Speaker, Turn } from "./types.js";
 
 const MAX_TURN_WORDS = 90;
 const MIN_TURN_WORDS = 3;
+/** Turn energy limits: 0.2 is quiet and thoughtful, 0.9 laughing or amazed. */
+export const MIN_ENERGY = 0.2;
+export const MAX_ENERGY = 0.9;
+/** A scene whose energy moves less than this sounds flat. */
+const MIN_ENERGY_SPREAD = 0.3;
+const MAX_TAGS_PER_TURN = 2;
 
+/** Words, not counting sound tags such as [laugh]. */
 export function countWords(text: string): number {
-  return text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+  return stripTags(text).split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
 }
 
-/** Remove what must never reach the voice engine. */
-export function cleanSpokenText(text: string): string {
-  return text
-    .replace(/\[[^\]]*\]/g, " ")
-    .replace(/\((?:laughs?|laughing|sighs?|chuckles?|pauses?|smiles?)\)/gi, " ")
-    .replace(/[*_`#]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+/**
+ * Remove what must never reach the voice engine. With `tags`, known sound
+ * tags stay (Turbo performs them) and written-out laughs become tags.
+ */
+export function cleanSpokenText(text: string, tags = false): string {
+  const cleaned = text
+    .replace(/\((laugh|laughs|laughing|chuckle|chuckles|sigh|sighs|gasp|gasps)\)/gi, (_, word: string) => (tags ? `[${word.replace(/s$|ing$/, "").toLowerCase()}]` : " "))
+    .replace(/\((?:pauses?|smiles?)\)/gi, " ")
+    .replace(/[*_`#]/g, "");
+  return (tags ? normalizeTags(cleaned) : stripTags(cleaned)).replace(/\s+/g, " ").trim();
 }
 
 export function checkNotes(value: unknown): { title: string; notes: string[] } {
@@ -43,7 +53,7 @@ export function checkOutline(value: unknown, notes: Note[], sceneCount: number, 
   const scenes: Scene[] = reply.scenes.slice(0, sceneCount).map(scene => {
     // Unknown and repeated notes are dropped.
     const noteIds = scene.noteIds.filter(id => known.has(id) && !used.has(id) && used.add(id));
-    return { title: scene.title.trim(), goal: scene.goal.trim(), noteIds };
+    return { title: scene.title.trim(), goal: scene.goal.trim(), mood: String(scene.mood ?? "").trim(), noteIds };
   });
   const empty = scenes.findIndex(scene => scene.noteIds.length === 0);
   if (empty >= 0 && !last) throw new Error(`Scene ${empty + 1} has no notes of its own. Use each note in only one scene.`);
@@ -59,6 +69,8 @@ export type SceneRules = {
   words: number;
   /** The first scene has to introduce the speakers. */
   opening: boolean;
+  /** Missing means the serious tone without sound tags. */
+  style?: ScriptStyle;
 };
 
 /** Turn a reply into usable turns; throws when that is impossible. */
@@ -72,13 +84,13 @@ export function parseScene(value: unknown, rules: SceneRules): Turn[] {
   const turns: Turn[] = [];
   for (const raw of reply) {
     if (!ids.has(raw.speaker)) throw new Error(`"${raw.speaker}" is not a speaker. Use ${[...ids].join(" or ")}.`);
-    const text = cleanSpokenText(String(raw.text ?? ""));
+    const text = cleanSpokenText(String(raw.text ?? ""), rules.style?.tags ?? false);
     if (countWords(text) === 0) continue;
     const energy = Number(raw.energy);
     turns.push({
       speaker: raw.speaker,
       text: /[.!?]["']?$/.test(text) ? text : `${text.replace(/[,;:\s-]+$/, "")}.`,
-      energy: Number.isFinite(energy) ? Math.min(0.8, Math.max(0.3, energy)) : 0.5,
+      energy: Number.isFinite(energy) ? Math.min(MAX_ENERGY, Math.max(MIN_ENERGY, energy)) : 0.5,
       sources: (Array.isArray(raw.sources) ? raw.sources : []).filter(id => known.has(id)),
       scene: rules.scene,
     });
@@ -93,7 +105,9 @@ export function parseScene(value: unknown, rules: SceneRules): Turn[] {
 const UNSPEAKABLE = /[=^√∑∈≤≥<>~|{}\\/·×±²³ᵀ₀-₉]|https?:|\b[A-Za-z]\(|\b[a-z]+_[a-z]+\b/u;
 /** Formulas written out in words are just as hard to follow. */
 const SPOKEN_FORMULA = /\b(?:O of|to the power of|transpose|log base|d ?model|d ?k\b|softmax of)|\b[QKV] times\b/i;
-const STOCK_OPENING = /^(?:exactly|absolutely|great question|good question|that's fascinating|fascinating|got it)\b/i;
+const STOCK_OPENING = /^(?:\[[a-z]+\]\s*)?(?:exactly|absolutely|great question|good question|that's fascinating|fascinating|got it)\b/i;
+/** Laughter written as words is read out, not laughed. */
+const WRITTEN_LAUGH = /\b(?:ha\s*){2,}\b|\bhaha\w*|\bhehe\w*|\blol\b/i;
 
 /** Problems in a scene that the editor should fix. An empty list means it passes. */
 export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
@@ -117,6 +131,7 @@ export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
     if (STOCK_OPENING.test(turn.text)) issues.push(`${quote(turn)} opens with a stock phrase; react to the content instead.`);
   }
   if (!turns.some(turn => turn.sources.length > 0)) issues.push(`No turn names its sources, such as ${rules.notes[0]?.id}.`);
+  if (rules.style?.tone === "playful") issues.push(...playfulIssues(turns, rules.style, quote));
 
   const sameTwice = turns.some((turn, index) => index > 0 && turns[index - 1].speaker === turn.speaker);
   if (turns.length >= 8 && !sameTwice) {
@@ -126,6 +141,32 @@ export function sceneIssues(turns: Turn[], rules: SceneRules): string[] {
     const spoken = turns.map(turn => turn.text).join(" ").toLowerCase();
     const missing = rules.speakers.filter(speaker => !spoken.includes(speaker.name.toLowerCase()));
     if (missing.length) issues.push(`The opening never says the name ${missing.map(speaker => speaker.name).join(" or ")}.`);
+  }
+  return issues;
+}
+
+/** A playful scene needs light moments, laughter and a rise and fall in energy. */
+function playfulIssues(turns: Turn[], style: ScriptStyle, quote: (turn: Turn) => string): string[] {
+  const issues: string[] = [];
+  const energies = turns.map(turn => turn.energy);
+  if (turns.length >= 6 && Math.max(...energies) - Math.min(...energies) < MIN_ENERGY_SPREAD) {
+    issues.push("The energy stays flat; let it rise to 0.7 or more at a surprise or a joke, and fall to 0.35 or less for a thoughtful moment.");
+  }
+  for (const turn of turns) {
+    if (WRITTEN_LAUGH.test(turn.text)) {
+      issues.push(`${quote(turn)} writes laughter as a word; ${style.tags ? "use [laugh] or [chuckle] instead" : "show it in the reply instead"}.`);
+    }
+  }
+  if (!style.tags) return issues;
+  const tags = turns.flatMap(turn => tagsIn(turn.text));
+  if (!tags.some(tag => LAUGH_TAGS.includes(tag))) {
+    issues.push("Nobody laughs in this scene; add a light moment and let someone react with [laugh] or [chuckle].");
+  }
+  if (tags.length > Math.ceil(turns.length / 3)) {
+    issues.push(`The scene has ${tags.length} sound tags in ${turns.length} turns; keep about one tag for every four turns.`);
+  }
+  for (const turn of turns) {
+    if (tagsIn(turn.text).length > MAX_TAGS_PER_TURN) issues.push(`${quote(turn)} has too many sound tags; keep one.`);
   }
   return issues;
 }
