@@ -48,7 +48,11 @@ const VENDOR = PACKAGED
 /** Environment for the server and the engine setup. */
 function childEnv() {
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: "1", FORCE_COLOR: "0", VOICE_STUDIO_APP_DIR: ROOT, VOICE_STUDIO_DESKTOP: "1" };
-  if (fs.existsSync(VENDOR)) env.PATH = `${VENDOR}${path.delimiter}${process.env.PATH ?? ""}`;
+  if (fs.existsSync(VENDOR)) {
+    // Windows spells it "Path"; reuse whatever key exists so there is only one.
+    const key = Object.keys(env).find(name => name.toUpperCase() === "PATH") ?? "PATH";
+    env[key] = `${VENDOR}${path.delimiter}${env[key] ?? ""}`;
+  }
   if (PACKAGED) {
     // Keep Python, downloads and models in the data folder, so removing it removes everything.
     env.UV_PYTHON_INSTALL_DIR = path.join(DATA, "python");
