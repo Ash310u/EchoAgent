@@ -17,7 +17,8 @@
     "check": "tsc --noEmit -p tsconfig.check.json",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "podcast:style": "tsx src/podcast/style-cli.ts",
-    "build:server": "node desktop/build-server.mjs"
+    "build:server": "node desktop/build-server.mjs",
+    "vendor": "node desktop/vendor.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
