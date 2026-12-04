@@ -6,6 +6,7 @@ import { validateProfileName } from "../voice-clone/profile.js";
 import type { JsonModel } from "./groq.js";
 import type { StyleGuide } from "./types.js";
 import { readJson, step, writeJson } from "./store.js";
+import { appDir } from "../app-dir.js";
 
 /**
  * A podcast style learned from real episodes: how much the host talks, how
@@ -298,7 +299,7 @@ export async function buildStyle(options: BuildStyleOptions): Promise<StyleProfi
     log(`Transcribing ${audio.length} episode(s) and telling the speakers apart`);
     const python = resolveVoicePython(root);
     const stdout = await run(python.command, [
-      ...python.baseArgs, path.join(root, "tools", "python", "analyze_style.py"),
+      ...python.baseArgs, path.join(appDir(root), "tools", "python", "analyze_style.py"),
       "--speakers", String(options.speakers ?? 2), ...audio.map(item => item.file),
     ]);
     const line = stdout.split("\n").find(item => item.startsWith("@@style "));

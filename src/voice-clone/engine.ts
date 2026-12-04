@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { resolveVoicePython } from "../python.js";
 import type { VoiceSettings } from "./profile.js";
+import { appDir } from "../app-dir.js";
 
 /**
  * Client for the long-lived synthesis worker (`voice_clone.py serve`).
@@ -19,7 +20,7 @@ import type { VoiceSettings } from "./profile.js";
 export const PROTOCOL_PREFIX = "@@voice ";
 
 export function toolboxScript(root = process.cwd()): string {
-  return path.join(root, "tools", "python", "voice_clone.py");
+  return path.join(appDir(root), "tools", "python", "voice_clone.py");
 }
 
 /** Parse one stdout line; anything that is not a protocol line is ignored. */

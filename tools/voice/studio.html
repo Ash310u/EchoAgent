@@ -3,246 +3,249 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Voice Studio</title>
+<title>EchoAgent</title>
+<link rel="icon" href="/assets/icon.svg">
+<link rel="stylesheet" href="/assets/app.css">
 <style>
-  :root { --bg:#0f1115; --card:#181b22; --card2:#20242d; --fg:#eceff4; --dim:#8a93a6; --line:#2a2f3a;
-          --accent:#4f8cff; --rec:#e5484d; --ok:#30a46c; --warn:#f5a524; --bad:#e5484d; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width: 1040px; margin: 0 auto; padding: 20px 20px 60px; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
-  h1 { font-size: 22px; margin: 0; }
-  h2 { font-size: 17px; margin: 0; display:flex; align-items:center; gap:10px; }
-  h2 .num { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--accent); font-size:14px; }
-  .card.disabled h2 .num { background:#3a3f4b; }
-  .dim { color: var(--dim); }
-  small { color: var(--dim); }
-  .card { background: var(--card); border-radius: 14px; padding: 18px 22px; margin-top: 14px; }
-  .card.disabled { opacity: .55; }
-  .card.disabled .body { pointer-events: none; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  .spread { justify-content: space-between; }
-  .chip { display:inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; background:var(--card2); }
-  .chip.ok { background: var(--ok); color:#fff; } .chip.warn { background: var(--warn); color:#111; } .chip.bad { background: var(--bad); color:#fff; }
-  button, select, input[type=text], textarea { font: inherit; color: var(--fg); }
-  button { font-weight: 600; border: 0; border-radius: 10px; padding: 10px 16px; cursor:pointer; background:var(--card2); }
-  button:hover:not(:disabled) { filter: brightness(1.15); }
-  button:disabled { opacity: .4; cursor: default; }
-  button.primary { background: var(--accent); } button.rec { background: var(--rec); } button.go { background: var(--ok); }
-  button.small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
-  button.recording { animation: pulse 1s infinite; } @keyframes pulse { 50% { opacity:.6 } }
-  select, input[type=text] { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
-  textarea { width:100%; min-height: 110px; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; resize: vertical; }
-  .tabs { display:flex; gap:6px; margin: 14px 0 10px; }
-  .tabs button { background: transparent; border: 1px solid var(--line); }
-  .tabs button.on { background: var(--card2); border-color: var(--accent); }
-  .progress { height: 10px; background:#262a33; border-radius: 5px; overflow:hidden; position:relative; margin-top: 8px; }
-  .progress span { display:block; height:100%; background: var(--accent); transition: width .3s; }
-  .progress i { position:absolute; top:-3px; bottom:-3px; width:2px; background:#fff8; }
-  .stats { display:flex; gap:22px; flex-wrap:wrap; margin-top:8px; font-size:14px; }
-  .stats b { font-size: 17px; }
-  .linebox { background: var(--card2); border-radius: 12px; padding: 16px 18px; margin-top: 12px; }
-  #line-text { font-size: 26px; line-height: 1.35; margin: 8px 0 4px; min-height: 72px; }
-  .meter { height: 12px; background:#262a33; border-radius: 6px; overflow:hidden; flex: 1; min-width: 140px; }
-  .meter span { display:block; height:100%; width:0; background: var(--ok); transition: width .05s; }
-  .warning { min-height: 22px; margin-top: 6px; color: var(--warn); font-weight:600; font-size: 14px; }
-  .grid { display:flex; flex-wrap:wrap; gap:4px; margin-top: 10px; }
-  .grid button { padding: 2px 6px; font: 11px ui-monospace, monospace; border-radius: 4px; }
-  .grid button.done { background: var(--ok); } .grid button.current { outline: 2px solid var(--accent); }
-  kbd { background:#262a33; border-radius:4px; padding:1px 6px; font-size: 12px; }
-  .log { background:#0b0d11; border-radius: 10px; padding: 10px 12px; font: 12.5px/1.45 ui-monospace, monospace; height: 170px; overflow:auto; white-space: pre-wrap; margin-top: 10px; color:#c8d0e0; }
-  .cards3 { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-top: 12px; }
-  .mini { background: var(--card2); border-radius: 10px; padding: 10px 12px; }
-  .mini b { display:block; font-size: 20px; }
-  ul.advice { margin: 8px 0 0; padding-left: 20px; }
-  ul.advice li { margin: 3px 0; }
-  table { width:100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
-  td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  audio { height: 32px; max-width: 100%; }
-  .slider { display:flex; align-items:center; gap:10px; font-size:14px; }
-  .slider input { width: 160px; }
-  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align:center; color: var(--dim); }
-  .drop.over { border-color: var(--accent); color: var(--fg); }
-  .hidden { display:none !important; }
-  .notice { background:#3a2a12; color:#ffd89a; border-radius:10px; padding:10px 14px; margin-top:12px; font-size:14px; }
-  .big { font-size: 18px; padding: 13px 22px; }
-  .spinner { display:inline-block; width:14px; height:14px; border:2px solid #fff6; border-top-color:#fff; border-radius:50%; animation: spin .8s linear infinite; vertical-align: -2px; }
-  @keyframes spin { to { transform: rotate(360deg) } }
+  /* hero: the selected voice at a glance */
+  .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center; }
+  .ring { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+          background: conic-gradient(var(--accent) calc(var(--p, 0) * 1%), var(--track) 0); }
+  .ring span { width: 52px; height: 52px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .hero h2 { margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; letter-spacing: -.01em; }
+  .hero p { margin: 4px 0 0; color: var(--dim); font-size: 13px; }
+  @media (max-width: 760px) { .hero { grid-template-columns: auto 1fr; } .hero > .row { grid-column: 1 / -1; } }
+
+  /* the four steps as tabs */
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+  .step { display: block; text-align: left; height: auto; padding: 10px 12px; border-radius: var(--r-lg);
+          border: 1px solid var(--line); background: var(--panel); color: var(--dim); font-weight: 400; font-size: 12.5px; }
+  .step b { display: flex; align-items: center; gap: 7px; color: var(--fg); font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+  .step b i { font-style: normal; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .step .ok { color: var(--ok); }
+  .step.on { border-color: var(--accent); background: var(--accent-soft); }
+  .step.locked { opacity: .5; }
+  @media (max-width: 760px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  /* recording */
+  .script-line { font-size: 22px; line-height: 1.4; letter-spacing: -.01em; margin: 14px 0 18px; min-height: 62px; }
+  .rec { width: 46px; height: 46px; padding: 0; border-radius: 50%; background: var(--bad); border-color: var(--bad); color: #fff; box-shadow: 0 0 0 4px var(--bad-soft); }
+  .rec:hover:not(:disabled) { background: #ec5a5f; }
+  .rec i { width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: border-radius .15s; }
+  .rec.recording i { border-radius: 2px; }
+  .rec.recording { animation: ring 1.2s infinite; }
+  @keyframes ring { 50% { box-shadow: 0 0 0 7px var(--bad-soft); } }
+  .level { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 5px; }
+  .level small { font-size: 11.5px; }
+  .lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(12px, 1fr)); gap: 4px; margin-top: 16px; }
+  .lines button { height: 10px; min-width: 0; padding: 0; border: 0; border-radius: 2px; background: var(--track); }
+  .lines button.done { background: var(--ok); opacity: .75; }
+  .lines button.current { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+  .lines button:hover { background: var(--line-strong); }
+  .lines button.done:hover { background: var(--ok); opacity: 1; }
+  .lines button.redo, .lines button.redo:hover { background: var(--warn); opacity: 1; }
+  .legend { display: flex; gap: 14px; align-items: center; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+  .tips { margin: 8px 0 0; padding-left: 18px; color: var(--dim); font-size: 13px; }
+  .tips li { margin: 3px 0; }
+
+  .slider { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--dim); }
+  .slider input { width: 140px; }
+  .slider output { font-variant-numeric: tabular-nums; color: var(--fg); width: 32px; }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <div>
-      <h1>🎙️ Voice Studio</h1>
-      <div class="dim">Clone your voice and speak any text with it. Everything stays on this computer.</div>
-    </div>
-    <div class="row">
-      <a href="/podcast" class="chip" style="color:inherit;text-decoration:none">🎧 Podcast Studio</a>
-      <span id="engine" class="chip">checking engine…</span>
-      <span id="narrator" class="chip"></span>
-    </div>
-  </header>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" data-page="voices"></aside>
 
-  <div id="engine-missing" class="notice hidden"></div>
-
-  <!-- Profile ------------------------------------------------------------>
-  <section class="card">
-    <div class="row spread">
-      <h2>Voice profile</h2>
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <h1>Voices</h1>
+        <p>Clone a voice once from a short reading, then use it anywhere. Everything stays on this computer.</p>
+      </div>
       <div class="row">
-        <select id="profile-select"></select>
-        <input id="new-name" type="text" placeholder="new profile name (e.g. ashu)" maxlength="40">
-        <button id="create" class="primary">Create</button>
+        <select id="profile-select" aria-label="Voice profile"></select>
+        <input id="new-name" type="text" placeholder="New voice name" maxlength="40" class="hidden" aria-label="New voice name">
+        <button id="create">New voice</button>
       </div>
     </div>
-    <div id="no-profile" class="dim" style="margin-top:8px">Create a profile to start. Use letters, digits, "-" or "_".</div>
-  </section>
 
-  <!-- 1. Record ------------------------------------------------------------>
-  <section class="card" id="step-record">
-    <div class="row spread">
-      <h2><span class="num">1</span> Record your voice</h2>
-      <span id="readiness-chip" class="chip"></span>
-    </div>
-    <div class="body">
-      <div class="progress" id="progress"><span id="progress-fill"></span></div>
-      <div class="stats">
-        <div>Recorded <b id="rec-min">0.0</b> / <span id="rec-target"></span> min</div>
-        <div>Lines <b id="rec-lines">0</b> / <span id="rec-total"></span></div>
-        <div>Core <b id="rec-core">0%</b></div>
-        <div>Consent <b id="rec-consent">✘</b></div>
-      </div>
+    <div id="engine-missing" class="notice hidden"></div>
 
-      <div class="tabs">
-        <button id="tab-rec" class="on">Record here, line by line</button>
-        <button id="tab-up">Upload a recording instead</button>
-      </div>
+    <section class="card" id="no-profile">
+      <div class="card-head"><div><h2>Create your first voice</h2><p>Choose a name with letters, digits, "-" or "_", for example your first name.</p></div></div>
+      <div class="row"><input id="first-name" type="text" placeholder="ashu" maxlength="40" style="width:240px"><button id="first-create" class="primary">Create voice</button></div>
+    </section>
 
-      <div id="pane-rec">
-        <div class="linebox">
-          <div class="row spread">
-            <div><b id="line-id" style="color:var(--accent);font-family:ui-monospace,monospace"></b> · <span id="line-section" class="dim"></span></div>
-            <span id="line-status" class="chip"></span>
-          </div>
-          <div id="line-text"></div>
-          <div class="row" style="margin-top:10px">
-            <button id="prev" title="Previous line (←)">←</button>
-            <button id="record" class="rec big" title="Record / stop (Space)">⏺ Record</button>
-            <button id="play" title="Play this take (P)">▶ Play</button>
-            <button id="next" title="Next line (→)">→</button>
-            <div class="meter"><span id="meter"></span></div>
-          </div>
-          <div id="warning" class="warning"></div>
-          <div class="row dim" style="font-size:13px">
-            <label><input type="checkbox" id="auto" checked> After Stop, go to the next line and keep recording</label>
-            <span>· <kbd>Space</kbd> record/stop · <kbd>←</kbd><kbd>→</kbd> move · <kbd>P</kbd> play · <kbd>Esc</kbd> stop here</span>
-          </div>
+    <div id="workspace" class="hidden">
+      <!-- hero -->
+      <section class="card hero">
+        <div class="ring" id="hero-ring"><span id="hero-score">–</span></div>
+        <div>
+          <h2><span id="hero-name"></span><span id="hero-default" class="badge ok hidden">Default</span><span id="hero-built" class="badge"></span></h2>
+          <p id="hero-sub"></p>
         </div>
-        <details style="margin-top:10px">
-          <summary class="dim">Tips for a great recording</summary>
-          <ul class="advice dim">
-            <li>Quiet room: fans, AC and music off.</li>
-            <li>Mic 15–20 cm from your mouth; keep the meter green and never red.</li>
-            <li>Speak the way you want your clone to sound: let excited lines be excited and calm lines calm.</li>
-            <li>Stumbled? Press ← and record the line again; the new take replaces the old.</li>
-            <li>You only need the consent line and the core (about 3 minutes). Extras are optional.</li>
-          </ul>
-        </details>
-        <div class="grid" id="grid"></div>
-      </div>
-
-      <div id="pane-up" class="hidden">
-        <p class="dim" style="margin-top:0">Recorded on your phone or another app? Read the consent line and the core lines
-          (<a href="#" id="show-script" style="color:var(--accent)">show the text</a>) in one take, then add the file here.
-          Any of wav, mp3, m4a, ogg, webm, flac works. One long take is fine; the build splits it by itself.</p>
-        <div id="drop" class="drop">Drop audio files here, or <button id="pick" class="small primary">choose files</button>
-          <input id="file" type="file" accept="audio/*,video/*" multiple class="hidden"></div>
-        <div id="upload-status" class="warning"></div>
-        <pre id="script-text" class="log hidden" style="height:260px"></pre>
-        <table id="uploads"></table>
-      </div>
-    </div>
-  </section>
-
-  <!-- 2. Build ------------------------------------------------------------>
-  <section class="card" id="step-build">
-    <div class="row spread">
-      <h2><span class="num">2</span> Build your voice</h2>
-      <span id="build-chip" class="chip"></span>
-    </div>
-    <div class="body">
-      <p class="dim" style="margin:8px 0 0">Checks every take, keeps the clean ones, learns your voice and tests it on sentences you never read.
-        About 1 minute with a GPU, or a few minutes without one.</p>
-      <div class="row" style="margin-top:12px">
-        <button id="build" class="go big">🔨 Build my voice</button>
-        <button id="check">Check recordings only</button>
-        <span id="build-status" class="dim"></span>
-      </div>
-      <div id="readiness" class="hidden">
-        <div class="cards3">
-          <div class="mini">Readiness<b id="r-level"></b></div>
-          <div class="mini">Clean speech<b id="r-min"></b></div>
-          <div class="mini">Core lines<b id="r-core"></b></div>
-          <div class="mini">Consent<b id="r-consent"></b></div>
-        </div>
-        <ul id="r-advice" class="advice"></ul>
-      </div>
-      <div id="result" class="hidden">
-        <div class="cards3">
-          <div class="mini">Sounds like you<b id="s-sim"></b><small id="s-grade"></small></div>
-          <div class="mini">Built<b id="s-when" style="font-size:15px"></b><small id="s-device"></small></div>
-        </div>
-        <table id="selftest"></table>
-        <div class="row" style="margin-top:8px"><a id="report" target="_blank" style="color:var(--accent)">Open the full report ↗</a></div>
-      </div>
-      <details style="margin-top:10px" id="log-box">
-        <summary class="dim">Build log</summary>
-        <div id="log" class="log"></div>
-      </details>
-    </div>
-  </section>
-
-  <!-- 3. Try ------------------------------------------------------------>
-  <section class="card" id="step-try">
-    <h2><span class="num">3</span> Try your voice</h2>
-    <div class="body">
-      <textarea id="text" placeholder="Type anything, for example: This open source tool has forty thousand stars on GitHub, and you can try it for free today."></textarea>
-      <div class="row spread" style="margin-top:10px">
         <div class="row">
-          <div class="slider">Energy <input id="energy" type="range" min="0.25" max="1" step="0.05"><span id="energy-v"></span></div>
-          <div class="slider">Pace <input id="pace" type="range" min="0.2" max="0.8" step="0.05"><span id="pace-v"></span></div>
-          <button id="save-settings" class="small">Save as default</button>
+          <button id="hero-sample" class="hidden"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3v10l8-5-8-5Z"/></svg>Hear sample</button>
+          <button id="hero-speak" class="primary">Speak with this voice</button>
         </div>
-        <div class="row"><small id="chars"></small><button id="speak" class="primary big">🔊 Speak</button></div>
-      </div>
-      <div id="speak-status" class="warning"></div>
-      <div id="speak-result" class="hidden linebox">
-        <audio id="speak-audio" controls style="width:100%"></audio>
-        <div class="row spread" style="margin-top:6px"><small id="speak-info"></small><a id="speak-download" style="color:var(--accent)">⬇ Download WAV</a></div>
-      </div>
-      <details style="margin-top:10px"><summary class="dim">Recent outputs</summary><table id="outputs"></table></details>
-    </div>
-  </section>
+      </section>
 
-  <!-- 4. Use ------------------------------------------------------------>
-  <section class="card" id="step-use">
-    <h2><span class="num">4</span> Make it your default voice</h2>
-    <div class="body">
-      <p id="use-text" class="dim" style="margin:8px 0 12px"></p>
-      <div class="row">
-        <button id="use" class="go">✔ Make this my default voice</button>
-        <button id="use-kokoro">Clear the default voice</button>
-      </div>
-    </div>
-  </section>
-</main>
+      <!-- steps -->
+      <nav class="steps" role="tablist">
+        <button class="step" data-tab="record" role="tab"><b><i>1</i>Record</b><span id="tab-record-sub"></span></button>
+        <button class="step" data-tab="build" role="tab"><b><i>2</i>Build</b><span id="tab-build-sub"></span></button>
+        <button class="step" data-tab="try" role="tab"><b><i>3</i>Try</b><span id="tab-try-sub">Type and listen</span></button>
+        <button class="step" data-tab="default" role="tab"><b><i>4</i>Default</b><span id="tab-default-sub"></span></button>
+      </nav>
 
+      <!-- 1. Record -->
+      <section class="card" id="step-record" data-panel="record">
+        <div class="card-head">
+          <div><h2>Record your voice</h2><p>Read each line out loud. About 3 minutes of clean speech is enough.</p></div>
+          <div class="row">
+            <div class="segmented"><button id="tab-rec" class="on">Record here</button><button id="tab-up">Upload a file</button></div>
+          </div>
+        </div>
+        <div class="body">
+          <div class="stats">
+            <div class="stat"><span>Recorded</span><b><span id="rec-min">0.0</span> <small>/ <span id="rec-target"></span> min</small></b></div>
+            <div class="stat"><span>Lines</span><b><span id="rec-lines">0</span> <small>/ <span id="rec-total"></span></small></b></div>
+            <div class="stat"><span>Core coverage</span><b id="rec-core">0%</b></div>
+            <div class="stat"><span>Consent</span><b id="rec-consent">–</b></div>
+          </div>
+          <div class="row spread" style="margin-top:12px">
+            <div class="progress grow" id="progress"><span id="progress-fill"></span></div>
+            <span id="readiness-chip" class="badge"></span>
+          </div>
+
+          <div id="pane-rec">
+            <div class="well" style="margin-top:16px;padding:16px 18px">
+              <div class="row spread">
+                <span class="dim" style="font-size:13px"><span id="line-id" class="mono" style="color:var(--accent)"></span> · <span id="line-section"></span></span>
+                <span id="line-status" class="badge"></span>
+              </div>
+              <div id="line-text" class="script-line"></div>
+              <div class="row" style="gap:10px">
+                <button id="prev" class="icon" title="Previous line (←)" aria-label="Previous line"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+                <button id="record" class="rec" title="Record / stop (Space)" aria-label="Record"><i></i></button>
+                <button id="next" class="icon" title="Next line (→)" aria-label="Next line"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+                <button id="play" title="Play this take (P)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3v10l8-5-8-5Z"/></svg>Play take</button>
+                <div class="level"><div class="meter"><span id="meter"></span></div><small id="record-hint">Press Space to record</small></div>
+              </div>
+              <div id="warning" class="message"></div>
+              <div class="row spread" style="font-size:12.5px;color:var(--dim)">
+                <label class="row" style="gap:6px"><input type="checkbox" id="auto" checked> Go to the next line after Stop and keep recording</label>
+                <span><kbd>Space</kbd> record · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>P</kbd> play · <kbd>Esc</kbd> stop</span>
+              </div>
+            </div>
+            <div class="lines" id="grid"></div>
+            <div class="row spread" style="margin-top:10px">
+              <div class="legend"><span><i style="background:var(--ok)"></i>Recorded</span><span><i style="background:var(--warn)"></i>Record again</span><span><i style="background:var(--track)"></i>To record</span><span><i style="outline:2px solid var(--accent);background:transparent"></i>Current</span></div>
+              <details><summary>Tips for a clean recording</summary>
+                <ul class="tips">
+                  <li>Quiet room: fans, air conditioning and music off.</li>
+                  <li>Mic 15–20 cm from your mouth. Keep the level green, never red.</li>
+                  <li>Speak the way you want the clone to sound: excited lines excited, calm lines calm.</li>
+                  <li>Stumbled? Press ← and record the line again; the new take replaces the old one.</li>
+                  <li>You need the consent line and the core lines (about 3 minutes). Extras are optional.</li>
+                </ul>
+              </details>
+            </div>
+          </div>
+
+          <div id="pane-up" class="hidden" style="margin-top:16px">
+            <p class="dim" style="margin:0 0 12px;font-size:13px">Recorded on a phone or in another app? Read the consent line and the core lines
+              (<a href="#" id="show-script">show the text</a>) in one take, then add the file here.
+              wav, mp3, m4a, ogg, webm and flac all work. One long take is fine; the build splits it.</p>
+            <div id="drop" class="drop">Drop audio files here, or <button id="pick" class="small primary">Choose files</button>
+              <input id="file" type="file" accept="audio/*,video/*" multiple class="hidden"></div>
+            <div id="upload-status" class="message"></div>
+            <pre id="script-text" class="log hidden" style="height:260px"></pre>
+            <table id="uploads"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Build -->
+      <section class="card hidden" id="step-build" data-panel="build">
+        <div class="card-head">
+          <div><h2>Build your voice</h2><p>Checks every take, keeps the clean ones, learns your voice and tests it on sentences you never read. About a minute on a GPU.</p></div>
+          <span id="build-chip" class="badge"></span>
+        </div>
+        <div class="body">
+          <div class="row">
+            <button id="build" class="primary large">Build voice</button>
+            <button id="check" class="large">Check recordings only</button>
+            <span id="build-status" class="dim" style="font-size:13px"></span>
+          </div>
+          <div id="readiness" class="hidden" style="margin-top:16px">
+            <div class="stats">
+              <div class="stat"><span>Readiness</span><b id="r-level"></b></div>
+              <div class="stat"><span>Clean speech</span><b id="r-min"></b></div>
+              <div class="stat"><span>Core lines</span><b id="r-core"></b></div>
+              <div class="stat"><span>Consent</span><b id="r-consent"></b></div>
+            </div>
+            <ul id="r-advice" class="tips"></ul>
+          </div>
+          <div id="result" class="hidden" style="margin-top:16px">
+            <div class="stats">
+              <div class="stat"><span>Sounds like you</span><b id="s-sim"></b><small id="s-grade"></small></div>
+              <div class="stat"><span>Built</span><b id="s-when" style="font-size:14px"></b><small id="s-device"></small></div>
+            </div>
+            <div class="section-label" style="margin-top:16px">Self-test: sentences you never read</div>
+            <table id="selftest"></table>
+            <div style="margin-top:10px"><a id="report" target="_blank">Open the full report</a></div>
+          </div>
+          <details style="margin-top:14px" id="log-box"><summary>Build log</summary><div id="log" class="log"></div></details>
+        </div>
+      </section>
+
+      <!-- 3. Try -->
+      <section class="card hidden" id="step-try" data-panel="try">
+        <div class="card-head"><div><h2>Speak with your voice</h2><p>Type anything and hear it in your voice. Download the result as a WAV file.</p></div></div>
+        <div class="body">
+          <textarea id="text" placeholder="This open source tool has forty thousand stars on GitHub, and you can try it for free today."></textarea>
+          <div class="row spread" style="margin-top:12px">
+            <div class="row" style="gap:18px">
+              <label class="slider">Energy <input id="energy" type="range" min="0.25" max="1" step="0.05"><output id="energy-v"></output></label>
+              <label class="slider">Pace <input id="pace" type="range" min="0.2" max="0.8" step="0.05"><output id="pace-v"></output></label>
+              <button id="save-settings" class="small ghost">Save as default</button>
+            </div>
+            <div class="row"><small id="chars" class="num"></small><button id="speak" class="primary large">Speak</button></div>
+          </div>
+          <div id="speak-status" class="message"></div>
+          <div id="speak-result" class="hidden well" style="margin-top:6px">
+            <audio id="speak-audio" controls style="width:100%"></audio>
+            <div class="row spread" style="margin-top:6px"><small id="speak-info"></small><a id="speak-download">Download WAV</a></div>
+          </div>
+          <details style="margin-top:14px"><summary>Recent outputs</summary><table id="outputs"></table></details>
+        </div>
+      </section>
+
+      <!-- 4. Default -->
+      <section class="card hidden" id="step-use" data-panel="default">
+        <div class="card-head"><div><h2>Default voice</h2><p>The default voice is what the command line and other apps use when they read <span class="mono">voices/active.json</span>.</p></div></div>
+        <div class="body">
+          <p id="use-text" style="margin:0 0 14px;font-size:13.5px"></p>
+          <div class="row">
+            <button id="use" class="primary">Make this the default voice</button>
+            <button id="use-kokoro">Clear the default</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="/assets/shell.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const S = { state: null, profile: new URLSearchParams(location.search).get("profile") || localStorage.getItem("voiceStudioProfile") || "",
             index: 0, takes: new Set(), polling: null, speaking: false };
 let stream = null, recorder = null, chunks = [], analyser = null, peakHold = 0, quietFrames = 0, clipFrames = 0;
+const TABS = ["record", "build", "try", "default"];
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -263,44 +266,77 @@ async function refresh() {
   render();
 }
 
+/* ---------------- tabs ---------------- */
+function currentTab() { const tab = location.hash.slice(1); return TABS.includes(tab) ? tab : "record"; }
+function showPanel() {
+  const tab = currentTab();
+  for (const button of document.querySelectorAll("[data-tab]")) button.classList.toggle("on", button.dataset.tab === tab);
+  for (const panel of document.querySelectorAll("[data-panel]")) panel.classList.toggle("hidden", panel.dataset.panel !== tab);
+  Shell.setActive(tab === "try" ? "speak" : "voices");
+}
+for (const button of document.querySelectorAll("[data-tab]")) button.onclick = () => { if (!recording()) location.hash = button.dataset.tab; };
+window.addEventListener("hashchange", showPanel);
+
 function render() {
   const st = S.state, p = st.profile;
-  // header
-  const engine = $("engine");
-  engine.textContent = st.engine.checking ? "checking engine…" : st.engine.ready ? `✔ engine ready · ${st.engine.detail}` : "✘ engine not installed";
-  engine.className = "chip " + (st.engine.checking ? "" : st.engine.ready ? "ok" : "bad");
+  Shell.status({ engine: st.engine, narrator: st.narrator, counts: { voices: st.profiles.length } });
   $("engine-missing").classList.toggle("hidden", st.engine.ready || st.engine.checking);
   $("engine-missing").textContent = st.engine.detail;
-  $("narrator").textContent = "Default voice: " + (st.narrator ? `🎙 ${st.narrator}` : "none");
   // profile picker
   const select = $("profile-select");
   setHtml(select, st.profiles.length
-    ? st.profiles.map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.name)}${item.built ? ` · built (${item.similarity.toFixed(2)})` : " · not built"}${item.active ? " · ▶ in use" : ""}</option>`).join("")
-    : "<option value=''>no profiles yet</option>");
+    ? st.profiles.map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.name)}${item.built ? ` · ${Math.round(item.similarity * 100)}%` : " · not built"}${item.active ? " · default" : ""}</option>`).join("")
+    : "<option value=''>No voices yet</option>");
+  select.classList.toggle("hidden", !st.profiles.length);
   if (S.profile && select.value !== S.profile) select.value = S.profile;
   $("no-profile").classList.toggle("hidden", !!p);
+  $("workspace").classList.toggle("hidden", !p);
   const running = st.job && st.job.status === "running";
   const ownJob = st.job && p && st.job.profile === p.name ? st.job : null;
   const takeCount = p ? p.takes.length + p.uploads.length : 0;
-  setEnabled("step-record", !!p);
-  setEnabled("step-build", !!p && takeCount > 0 && st.engine.ready);
-  setEnabled("step-try", !!p && p.built && st.engine.ready);
-  setEnabled("step-use", !!p && p.built);
+  setEnabled("step-build", "build", !!p && takeCount > 0 && st.engine.ready);
+  setEnabled("step-try", "try", !!p && p.built && st.engine.ready);
+  setEnabled("step-use", "default", !!p && p.built);
   if (!p) return;
+  renderHero(p);
   renderRecord();
   renderUploads();
   renderBuild(ownJob, running);
   renderTry();
-  // use
+  // default
   const inUse = st.narrator === p.name;
   $("use-text").textContent = inUse
-    ? `✔ "${p.name}" is the default voice. Apps that read voices/active.json (such as GitHub Showcase) use it.`
-    : `The default voice is ${st.narrator ? `"${st.narrator}"` : "not set"}. Make "${p.name}" the default below.`;
+    ? `"${p.name}" is the default voice.`
+    : `The default voice is ${st.narrator ? `"${st.narrator}"` : "not set"}. Make "${p.name}" the default to use it everywhere.`;
   $("use").disabled = !p.built || inUse;
   $("use-kokoro").disabled = !st.narrator;
+  $("tab-default-sub").innerHTML = inUse ? '<span class="ok">✓</span> In use' : p.built ? "Not the default" : "Build first";
 }
 
-function setEnabled(id, on) { $(id).classList.toggle("disabled", !on); }
+function renderHero(p) {
+  const st = S.state, m = p.manifest;
+  $("hero-name").textContent = p.name;
+  $("hero-default").classList.toggle("hidden", st.narrator !== p.name);
+  $("hero-built").textContent = p.built ? `Built ${new Date(m.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "Not built";
+  const score = p.built ? Math.round(m.selftest.similarity * 100) : 0;
+  $("hero-ring").style.setProperty("--p", score);
+  $("hero-score").textContent = p.built ? `${score}%` : "–";
+  const grade = p.built ? { strong: "Strong match", good: "Good match", weak: "Weak match", poor: "Poor match" }[m.selftest.grade] : null;
+  const readiness = m && m.readiness;
+  $("hero-sub").textContent = p.built
+    ? [grade, readiness ? `${mins(readiness.usableSec)} min of clean speech` : null, `${S.takes.size} of ${lines().length} lines`, m.device ? `built on ${m.device}` : null].filter(Boolean).join(" · ")
+    : `${S.takes.size} of ${lines().length} lines recorded. Record about 3 minutes, then build.`;
+  const sample = p.built && m.selftest.samples[0];
+  $("hero-sample").classList.toggle("hidden", !sample);
+  $("hero-sample").onclick = () => sample && new Audio(sample.url).play();
+  $("hero-speak").textContent = p.built ? "Speak with this voice" : "Continue recording";
+  $("hero-speak").onclick = () => { location.hash = p.built ? "try" : "record"; };
+}
+
+function setEnabled(id, tab, on) {
+  $(id).classList.toggle("locked", !on);
+  document.querySelector(`[data-tab="${tab}"]`).classList.toggle("locked", !on);
+}
 /** Replace markup only when it changed: polling must not rebuild audio players. */
 function setHtml(el, html) { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; return true; } return false; }
 
@@ -316,9 +352,9 @@ function renderRecord() {
   $("line-id").textContent = line.id;
   $("line-section").textContent = line.part === "consent" ? "Consent (required)" : line.part === "core" ? `Core · ${line.section}` : "Extras (optional)";
   $("line-text").textContent = line.text;
-  const done = S.takes.has(line.id);
-  $("line-status").textContent = done ? "✔ recorded" : "not recorded";
-  $("line-status").className = "chip" + (done ? " ok" : "");
+  const redo = redoLines(), done = S.takes.has(line.id), again = done && redo.has(line.id);
+  $("line-status").textContent = again ? "Record again: not clean" : done ? "Recorded" : "Not recorded";
+  $("line-status").className = "badge" + (again ? " warn" : done ? " ok" : "");
   $("play").disabled = !done;
   $("prev").disabled = S.index === 0;
   $("next").disabled = S.index === all.length - 1;
@@ -334,28 +370,37 @@ function renderRecord() {
   $("rec-total").textContent = all.length;
   const core = all.filter(l => l.part === "core");
   $("rec-core").textContent = Math.round(core.filter(l => S.takes.has(l.id)).length / core.length * 100) + "%";
-  $("rec-consent").textContent = S.takes.has("L000") ? "✔" : "✘";
+  $("rec-consent").innerHTML = S.takes.has("L000") ? '<span style="color:var(--ok)">Given</span>' : '<span style="color:var(--dim)">Missing</span>';
   const chip = $("readiness-chip");
   const uploads = S.state.profile.uploads.length;
-  if (uploads && !S.takes.size) { chip.textContent = `${uploads} uploaded file(s): build to check them`; chip.className = "chip"; }
-  else if (!S.takes.has("L000")) { chip.textContent = "Start with the consent line"; chip.className = "chip bad"; }
-  else if (minutes < t.minimumMin) { chip.textContent = `${(t.minimumMin - minutes).toFixed(1)} min to the minimum`; chip.className = "chip bad"; }
-  else if (minutes < t.recommendedMin) { chip.textContent = `Buildable · ${(t.recommendedMin - minutes).toFixed(1)} min to recommended`; chip.className = "chip warn"; }
-  else { chip.textContent = "✔ Enough: build your voice"; chip.className = "chip ok"; }
+  let sub;
+  if (uploads && !S.takes.size) { chip.textContent = `${uploads} uploaded file(s): build to check them`; chip.className = "badge"; sub = `${uploads} file(s) uploaded`; }
+  else if (!S.takes.has("L000")) { chip.textContent = "Start with the consent line"; chip.className = "badge bad"; sub = "Start with consent"; }
+  else if (minutes < t.minimumMin) { chip.textContent = `${(t.minimumMin - minutes).toFixed(1)} min to the minimum`; chip.className = "badge warn"; sub = `${minutes.toFixed(1)} min · keep going`; }
+  else if (minutes < t.recommendedMin) { chip.textContent = `Buildable · ${(t.recommendedMin - minutes).toFixed(1)} min to recommended`; chip.className = "badge warn"; sub = `${minutes.toFixed(1)} min · buildable`; }
+  else { chip.textContent = "Enough to build"; chip.className = "badge ok"; sub = `<span class="ok">✓</span> ${minutes.toFixed(1)} min`; }
+  $("tab-record-sub").innerHTML = sub;
   const grid = $("grid");
   if (grid.children.length !== all.length) {
     grid.innerHTML = "";
     all.forEach((l, i) => {
       const b = document.createElement("button");
-      b.textContent = l.id; b.dataset.id = l.id; b.title = l.text;
+      b.dataset.id = l.id; b.title = `${l.id} · ${l.text}`; b.setAttribute("aria-label", l.id);
       b.onclick = () => { if (!recording()) { S.index = i; renderRecord(); } };
       grid.appendChild(b);
     });
   }
   for (const b of grid.children) {
     b.classList.toggle("done", S.takes.has(b.dataset.id));
+    b.classList.toggle("redo", S.takes.has(b.dataset.id) && redo.has(b.dataset.id));
     b.classList.toggle("current", b.dataset.id === line.id);
   }
+}
+
+/** Recorded core lines the last check could not use: worth recording again. */
+function redoLines() {
+  const p = S.state.profile, readiness = (S.state.job && S.state.job.profile === p.name && S.state.job.readiness) || (p.manifest && p.manifest.readiness) || p.analysis;
+  return new Set(readiness ? readiness.missingCoreLines : []);
 }
 
 function recording() { return recorder && recorder.state === "recording"; }
@@ -375,12 +420,12 @@ async function ensureMic() {
     peakHold = Math.max(peak, peakHold * 0.92);
     const m = $("meter");
     m.style.width = Math.min(100, peakHold * 100) + "%";
-    m.style.background = peakHold > 0.97 ? "#e5484d" : peakHold > 0.7 ? "#f5a524" : "#30a46c";
+    m.style.background = peakHold > 0.97 ? "var(--bad)" : peakHold > 0.7 ? "var(--warn)" : "var(--ok)";
     if (recording()) {
       if (peak > 0.98) clipFrames++;
       if (peak < 0.02) quietFrames++; else quietFrames = 0;
-      if (clipFrames > 3) $("warning").textContent = "⚠ Too loud (clipping): lower the mic level or move back a little.";
-      else if (quietFrames > 240) $("warning").textContent = "⚠ Very quiet: is the right microphone selected? Move closer.";
+      if (clipFrames > 3) $("warning").textContent = "Too loud (clipping): lower the mic level or move back a little.";
+      else if (quietFrames > 240) $("warning").textContent = "Very quiet: is the right microphone selected? Move closer.";
     }
     requestAnimationFrame(tick);
   };
@@ -400,7 +445,8 @@ async function startRecording() {
   recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 256000 } : undefined);
   recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   recorder.start();
-  $("record").textContent = "⏹ Stop"; $("record").classList.add("recording");
+  $("record").classList.add("recording"); $("record").setAttribute("aria-label", "Stop");
+  $("record-hint").textContent = "Recording · press Space to stop";
 }
 
 function stopRecording(advance) {
@@ -408,7 +454,8 @@ function stopRecording(advance) {
   const line = lines()[S.index], name = S.profile;
   setTimeout(() => {   // a short tail so the last word is never cut
     recorder.onstop = async () => {
-      $("record").textContent = "⏺ Record"; $("record").classList.remove("recording");
+      $("record").classList.remove("recording"); $("record").setAttribute("aria-label", "Record");
+      $("record-hint").textContent = "Press Space to record";
       const type = recorder.mimeType || "audio/webm";
       const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
       try {
@@ -430,7 +477,8 @@ $("prev").onclick = () => { if (!recording() && S.index > 0) { S.index--; render
 $("next").onclick = () => { if (!recording() && S.index < lines().length - 1) { S.index++; renderRecord(); } };
 $("play").onclick = () => new Audio(`/api/take?${q(S.profile)}&line=${lines()[S.index].id}&t=${Date.now()}`).play();
 document.addEventListener("keydown", e => {
-  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || $("pane-rec").classList.contains("hidden") || !S.state?.profile) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+  if (currentTab() !== "record" || $("pane-rec").classList.contains("hidden") || !S.state?.profile) return;
   if (e.code === "Space") { e.preventDefault(); $("record").click(); }
   else if (e.code === "Escape") stopRecording(false);
   else if (e.code === "ArrowLeft") $("prev").click();
@@ -459,7 +507,7 @@ function renderUploads() {
   table.innerHTML = "";
   for (const u of S.state.profile.uploads) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${escapeHtml(u.name)}</td><td class="dim">${(u.bytes / 1048576).toFixed(1)} MB</td><td><audio controls preload="none" src="${u.url}"></audio></td><td><button class="small">Remove</button></td>`;
+    tr.innerHTML = `<td>${escapeHtml(u.name)}</td><td class="dim num">${(u.bytes / 1048576).toFixed(1)} MB</td><td><audio controls preload="none" src="${u.url}"></audio></td><td style="text-align:right"><button class="small ghost">Remove</button></td>`;
     tr.querySelector("button").onclick = async () => {
       if (!confirm(`Remove ${u.name}?`)) return;
       await api(`/api/upload?${q(S.profile)}&file=${encodeURIComponent(u.name)}`, { method: "DELETE" });
@@ -469,13 +517,15 @@ function renderUploads() {
   }
 }
 async function uploadFiles(files) {
+  $("upload-status").className = "message";
   for (const file of files) {
     $("upload-status").textContent = `Uploading ${file.name}…`;
     try {
       await api(`/api/upload?${q(S.profile)}&file=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-    } catch (e) { $("upload-status").textContent = `${file.name}: ${e.message}`; return; }
+    } catch (e) { $("upload-status").textContent = `${file.name}: ${e.message}`; $("upload-status").className = "message bad"; return; }
   }
-  $("upload-status").textContent = files.length ? `✔ Added ${files.length} file(s). Next: build your voice.` : "";
+  $("upload-status").textContent = files.length ? `Added ${files.length} file(s). Next: build your voice.` : "";
+  $("upload-status").className = "message ok";
   refresh();
 }
 $("pick").onclick = () => $("file").click();
@@ -486,16 +536,16 @@ drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); uploadFiles([...e.dataTransfer.files]); };
 
 /* ---------------- 2. build ---------------- */
-const LEVEL = { insufficient: ["Not enough yet", "bad"], minimum: ["Minimum: works", "warn"], recommended: ["Recommended ✔", "ok"], excellent: ["Excellent ★", "ok"] };
+const LEVEL = { insufficient: ["Not enough yet", "bad"], minimum: ["Minimum", "warn"], recommended: ["Recommended", "ok"], excellent: ["Excellent", "ok"] };
 function renderBuild(job, running) {
   const p = S.state.profile;
   const busy = running;
   $("build").disabled = busy; $("check").disabled = busy;
-  $("build").innerHTML = busy && job && job.kind === "build" ? '<span class="spinner"></span> Building…' : (p.built ? "🔨 Rebuild my voice" : "🔨 Build my voice");
-  $("check").innerHTML = busy && job && job.kind === "check" ? '<span class="spinner"></span> Checking…' : "Check recordings only";
+  $("build").innerHTML = busy && job && job.kind === "build" ? '<span class="spinner"></span>Building…' : (p.built ? "Rebuild voice" : "Build voice");
+  $("check").innerHTML = busy && job && job.kind === "check" ? '<span class="spinner"></span>Checking…' : "Check recordings only";
   if (running && !job) $("build-status").textContent = `Busy with "${S.state.job.profile}"…`;
-  else if (job && job.status === "running") $("build-status").textContent = job.log[job.log.length - 1] || "starting…";
-  else if (job && job.status === "failed") $("build-status").textContent = "✘ " + job.error;
+  else if (job && job.status === "running") $("build-status").textContent = job.log[job.log.length - 1] || "Starting…";
+  else if (job && job.status === "failed") $("build-status").textContent = job.error;
   else if (job && job.status === "blocked") $("build-status").textContent = "Not enough clean speech yet. See what to record below.";
   else $("build-status").textContent = "";
   if (job) {
@@ -503,27 +553,29 @@ function renderBuild(job, running) {
     if ($("log").textContent !== text) { $("log").textContent = text; $("log").scrollTop = 1e9; }
   }
   const chip = $("build-chip");
-  chip.textContent = p.built ? `built · ${p.manifest.selftest.grade}` : "not built yet";
-  chip.className = "chip " + (p.built ? "ok" : "");
+  chip.textContent = p.built ? `Built · ${p.manifest.selftest.grade}` : "Not built yet";
+  chip.className = "badge " + (p.built ? "ok" : "");
+  $("tab-build-sub").innerHTML = busy && job ? '<span class="spinner" style="width:10px;height:10px;border-width:1.5px"></span> Working…'
+    : p.built ? `<span class="ok">✓</span> ${p.manifest.selftest.grade[0].toUpperCase()}${p.manifest.selftest.grade.slice(1)} match` : "Not built yet";
   const readiness = (job && job.readiness) || (p.manifest && p.manifest.readiness) || p.analysis;
   $("readiness").classList.toggle("hidden", !readiness);
   if (readiness) {
     const [label, cls] = LEVEL[readiness.level];
-    $("r-level").innerHTML = `<span class="chip ${cls}">${label}</span>`;
+    $("r-level").innerHTML = `<span class="badge ${cls}">${label}</span>`;
     $("r-min").textContent = `${mins(readiness.usableSec)} min`;
     $("r-core").textContent = Math.round(readiness.coreCoverage * 100) + "%";
-    $("r-consent").textContent = readiness.consent ? "✔" : "✘ missing";
+    $("r-consent").textContent = readiness.consent ? "Given" : "Missing";
     setHtml($("r-advice"), readiness.advice.map(a => `<li>${escapeHtml(a)}</li>`).join(""));
   }
   $("result").classList.toggle("hidden", !p.built);
   if (p.built) {
     const m = p.manifest;
     $("s-sim").textContent = Math.round(m.selftest.similarity * 100) + "%";
-    $("s-grade").textContent = { strong: "strong match", good: "good match", weak: "weak: record more clean speech", poor: "poor: re-record in a quieter room" }[m.selftest.grade];
+    $("s-grade").textContent = { strong: "Strong match", good: "Good match", weak: "Weak: record more clean speech", poor: "Poor: re-record in a quieter room" }[m.selftest.grade];
     $("s-when").textContent = new Date(m.updatedAt).toLocaleString();
     $("s-device").textContent = `on ${m.device}`;
     setHtml($("selftest"), m.selftest.samples.map(s =>
-      `<tr><td>${escapeHtml(s.text)}</td><td class="dim">${Math.round(s.similarity * 100)}%</td><td><audio controls preload="none" src="${s.url}"></audio></td></tr>`).join("") +
+      `<tr><td>${escapeHtml(s.text)}</td><td class="dim num">${Math.round(s.similarity * 100)}%</td><td><audio controls preload="none" src="${s.url}"></audio></td></tr>`).join("") +
       (p.referenceUrl ? `<tr><td class="dim">Your reference clip (what the engine copies)</td><td></td><td><audio controls preload="none" src="${p.referenceUrl}"></audio></td></tr>` : ""));
   }
   if (p.reportUrl) $("report").href = p.reportUrl;
@@ -534,7 +586,7 @@ async function startJob(kind) {
     await api(`/api/${kind}?${q(S.profile)}`, { method: "POST" });
     $("log-box").open = true;
     poll();
-  } catch (e) { $("build-status").textContent = "✘ " + e.message; }
+  } catch (e) { $("build-status").textContent = e.message; }
 }
 $("build").onclick = () => startJob("build");
 $("check").onclick = () => startJob("check");
@@ -558,14 +610,16 @@ function renderTry() {
   $("pace-v").textContent = Number($("pace").value).toFixed(2);
   $("chars").textContent = `${$("text").value.length} / ${S.state.limits.speakChars}`;
   $("speak").disabled = S.speaking || !$("text").value.trim() || !p.built;
+  $("tab-try-sub").textContent = p.built ? (p.outputs.length ? `${p.outputs.length} clip(s) made` : "Type and listen") : "Build first";
   setHtml($("outputs"), p.outputs.map(o =>
-    `<tr><td class="dim">${escapeHtml(o.name)}</td><td><audio controls preload="none" src="${o.url}"></audio></td><td><a style="color:var(--accent)" href="${o.url}?download">⬇</a></td></tr>`).join(""));
+    `<tr><td class="dim">${escapeHtml(o.name)}</td><td><audio controls preload="none" src="${o.url}"></audio></td><td style="text-align:right"><a href="${o.url}?download">Download</a></td></tr>`).join(""));
 }
 for (const id of ["energy", "pace", "text"]) $(id).oninput = () => S.state?.profile && renderTry();
 $("speak").onclick = async () => {
   S.speaking = true; renderTry();
   const first = !S.warm;
-  $("speak").innerHTML = '<span class="spinner"></span> Speaking…';
+  $("speak").innerHTML = '<span class="spinner"></span>Speaking…';
+  $("speak-status").className = "message";
   $("speak-status").textContent = first ? "Loading your voice (about 15 seconds the first time)…" : "";
   try {
     const r = await api("/api/speak", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -578,27 +632,44 @@ $("speak").onclick = async () => {
     $("speak-info").textContent = `${r.durationSec}s of audio · made in ${r.generateSec}s · ${r.name}`;
     $("speak-status").textContent = "";
     refresh();
-  } catch (e) { $("speak-status").textContent = "✘ " + e.message; }
-  S.speaking = false; $("speak").textContent = "🔊 Speak"; renderTry();
+  } catch (e) { $("speak-status").textContent = e.message; $("speak-status").className = "message bad"; }
+  S.speaking = false; $("speak").textContent = "Speak"; renderTry();
 };
 $("save-settings").onclick = async () => {
   await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ profile: S.profile, settings: { exaggeration: Number($("energy").value), cfgWeight: Number($("pace").value) } }) });
-  $("speak-status").textContent = "✔ Saved: this energy and pace are now the default for this voice.";
+  $("speak-status").textContent = "Saved: this energy and pace are now the default for this voice.";
+  $("speak-status").className = "message ok";
   refresh();
 };
 
-/* ---------------- 4. use & profile ---------------- */
+/* ---------------- 4. default & profiles ---------------- */
 $("use").onclick = async () => { await api("/api/use", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: S.profile }) }); refresh(); };
 $("use-kokoro").onclick = async () => { await api("/api/use", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: "kokoro" }) }); refresh(); };
 $("profile-select").onchange = () => { if (recording()) return; S.profile = $("profile-select").value; S.index = 0; S.warm = false; refresh().then(jumpToFirstMissing); };
-$("create").onclick = async () => {
-  const name = $("new-name").value.trim();
+
+async function createProfile(input) {
+  const name = input.value.trim();
+  if (!name) { input.focus(); return; }
   try {
     await api("/api/profiles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
-    $("new-name").value = ""; S.profile = name; S.index = 0; await refresh(); jumpToFirstMissing();
+    input.value = ""; S.profile = name; S.index = 0;
+    $("new-name").classList.add("hidden"); $("create").textContent = "New voice";
+    location.hash = "record";
+    await refresh(); jumpToFirstMissing();
   } catch (e) { alert(e.message); }
+}
+$("create").onclick = () => {
+  const input = $("new-name");
+  if (input.classList.contains("hidden")) { input.classList.remove("hidden"); input.focus(); $("create").textContent = "Create"; return; }
+  createProfile(input);
 };
+$("new-name").onkeydown = e => {
+  if (e.key === "Enter") createProfile($("new-name"));
+  if (e.key === "Escape") { $("new-name").classList.add("hidden"); $("create").textContent = "New voice"; }
+};
+$("first-create").onclick = () => createProfile($("first-name"));
+$("first-name").onkeydown = e => { if (e.key === "Enter") createProfile($("first-name")); };
 
 function jumpToFirstMissing() {
   if (!S.state?.profile) return;
@@ -607,12 +678,13 @@ function jumpToFirstMissing() {
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
 
+showPanel();
 refresh().then(() => {
   jumpToFirstMissing();
   if (S.state.job && S.state.job.status === "running") poll();
-  // Keep the engine chip fresh while the GPU check finishes.
+  // Keep the engine status fresh while the GPU check finishes.
   if (S.state.engine.checking) setTimeout(refresh, 4000);
-}).catch(e => { document.body.innerHTML = `<main><h1>Voice Studio</h1><p>✘ ${escapeHtml(e.message)}</p></main>`; });
+}).catch(e => { document.querySelector(".content").innerHTML = `<div class="notice">${escapeHtml(e.message)}</div>`; });
 </script>
 </body>
 </html>

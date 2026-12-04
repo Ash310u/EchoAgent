@@ -7,6 +7,7 @@ import { checkEngine, checkFormat, checkTone, createEpisode, formatTime, MAX_SPE
 import { isUrl, MAX_DOCUMENT_BYTES } from "./source.js";
 import { readJson } from "./store.js";
 import { AI_VOICE } from "./voices.js";
+import { saveEnvValue } from "../load-env.js";
 
 /**
  * The Podcast page of Voice Studio: start an episode, follow it, play it.
@@ -162,6 +163,15 @@ export async function handlePodcastRoute(
       job: podcastJob,
       episodes: listEpisodes(root),
     });
+    return true;
+  }
+
+  if (method === "POST" && url.pathname === "/api/podcast/groq-key") {
+    const body = await helpers.readJson(req);
+    const key = String(body.key ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{20,200}$/.test(key)) throw new Error("That does not look like a Groq API key. Keys start with gsk_.");
+    saveEnvValue("GROQ_API_KEY", key, root);
+    send(res, 200, { ok: true });
     return true;
   }
 

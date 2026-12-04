@@ -1,0 +1,78 @@
+# Desktop installers for EchoAgent:  npm run dist
+#
+#   Linux    EchoAgent-linux-x86_64.AppImage, EchoAgent-linux-amd64.deb
+#   macOS    EchoAgent-mac-arm64.dmg          (Apple Silicon; PyTorch has no Intel Mac builds)
+#   Windows  EchoAgent-windows-x64-setup.exe
+#
+# Run `npm run vendor` first (CI does): it downloads uv and FFmpeg into
+# vendor/<platform>-<arch>/, which ships in the app's resources/vendor folder.
+# The file names have no version, so .../releases/latest/download/<name> always
+# points at the newest release.
+appId: io.github.ash310u.echoagent
+productName: EchoAgent
+copyright: Copyright © 2026 Ash310u
+directories:
+  output: release
+# Python reads the app's files directly, so they stay as plain files.
+asar: false
+files:
+  - package.json
+  - desktop/main.cjs
+  - desktop/engine-setup.cjs
+  - desktop/preload.cjs
+  - desktop/setup.html
+  - desktop/dist/**
+  - tools/voice/**
+  - tools/python/*.py
+  - docs/voice/**
+  - styles/**
+  - "!styles/*/work/**"
+  - requirements-voice.txt
+  - "!node_modules/**"
+extraResources:
+  - from: vendor/${platform}-${arch}
+    to: vendor
+icon: tools/voice/icon.png
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+  category: public.app-category.productivity
+  # Ad-hoc signature: enough for Apple Silicon to run it. Without an Apple
+  # Developer ID, macOS asks once before opening (System Settings → Privacy & Security → Open Anyway).
+  identity: "-"
+  extendInfo:
+    NSMicrophoneUsageDescription: EchoAgent records your voice to clone it. Recordings stay on this Mac.
+  artifactName: EchoAgent-mac-${arch}.${ext}
+dmg:
+  title: EchoAgent
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: EchoAgent-windows-${arch}-setup.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: EchoAgent
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  category: AudioVideo
+  executableName: echoagent
+  synopsis: Clone your voice on your own computer
+  description: Record about three minutes of reading and EchoAgent clones your voice locally. Speak any text with it or turn documents into podcasts.
+  maintainer: EchoAgent <https://github.com/Ash310u/EchoAgent>
+appImage:
+  artifactName: EchoAgent-linux-x86_64.AppImage
+deb:
+  packageName: echoagent
+  artifactName: EchoAgent-linux-amd64.deb

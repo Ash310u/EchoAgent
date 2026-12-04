@@ -97,8 +97,19 @@ describe("studio HTTP API", () => {
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/);
     const html = await response.text();
-    for (const step of ["Record your voice", "Build your voice", "Try your voice", "Make it your default voice"]) {
+    for (const step of ["Record your voice", "Build your voice", "Speak with your voice", "Default voice"]) {
       assert.ok(html.includes(step), `missing step: ${step}`);
+    }
+  });
+
+  test("the shared stylesheet and shell are served, and nothing else from the page folder", async () => {
+    const css = await fetch(`${base}/assets/app.css`);
+    assert.equal(css.status, 200);
+    assert.match(css.headers.get("content-type") ?? "", /text\/css/);
+    const shell = await fetch(`${base}/assets/shell.js`);
+    assert.match(shell.headers.get("content-type") ?? "", /javascript/);
+    for (const name of ["studio.html", "..%2F..%2Fpackage.json", "missing.css"]) {
+      assert.equal((await fetch(`${base}/assets/${name}`)).status, 404, name);
     }
   });
 

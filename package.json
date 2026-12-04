@@ -1,7 +1,7 @@
 {
   "name": "voice-studio",
   "version": "1.0.0",
-  "description": "Clone your voice locally from a 3-minute reading and speak any text with it. Browser studio + CLI.",
+  "description": "Clone your voice locally from a 3-minute reading and speak any text with it. Desktop app, browser studio and CLI.",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,16 +10,29 @@
   "scripts": {
     "start": "tsx src/voice-clone/studio.ts",
     "voice:studio": "tsx src/voice-clone/studio.ts",
+    "app": "node desktop/launch.mjs",
     "voice:clone": "tsx src/voice-clone/cli.ts",
     "voice:setup": "node tools/run-installer.mjs voice",
     "podcast": "tsx src/podcast/cli.ts",
     "check": "tsc --noEmit -p tsconfig.check.json",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
-    "podcast:style": "tsx src/podcast/style-cli.ts"
+    "podcast:style": "tsx src/podcast/style-cli.ts",
+    "build:server": "node desktop/build-server.mjs",
+    "vendor": "node desktop/vendor.mjs",
+    "dist": "npm run build:server && electron-builder --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
+  },
+  "main": "desktop/main.cjs",
+  "homepage": "https://github.com/Ash310u/EchoAgent",
+  "author": {
+    "name": "Ash310u",
+    "url": "https://github.com/Ash310u"
   }
 }
