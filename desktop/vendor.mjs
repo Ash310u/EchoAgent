@@ -53,6 +53,9 @@ const SOURCES = {
   ],
 };
 
+// On Windows, use the system tar.exe rather than Git's GNU tar, which cannot open .zip files.
+const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
+
 const sources = SOURCES[key];
 if (!sources) {
   console.error(`No downloads for ${key}. Supported: ${Object.keys(SOURCES).join(", ")}`);
@@ -77,9 +80,9 @@ try {
     fs.writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
 
     const dir = fs.mkdtempSync(path.join(work, "x-"));
-    // tar reads .tar.gz and .tar.xz everywhere, and .zip on macOS and Windows (bsdtar).
-    if (archive.endsWith(".zip") && platform === "linux") execFileSync("unzip", ["-q", archive, "-d", dir]);
-    else execFileSync("tar", ["-xf", archive, "-C", dir]);
+    // bsdtar (macOS, and Windows' own tar.exe) reads .zip too; GNU tar on Linux does not.
+    if (archive.endsWith(".zip") && process.platform === "linux") execFileSync("unzip", ["-q", archive, "-d", dir]);
+    else execFileSync(TAR, ["-xf", archive, "-C", dir]);
 
     for (const [inside, name] of Object.entries(source.files)) {
       const from = path.join(dir, inside);
