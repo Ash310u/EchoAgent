@@ -16,3 +16,8 @@ __pycache__/
 
 # Podcast style sources: downloaded audio and transcripts stay local
 styles/*/work/
+
+# Desktop app builds: bundled server, downloaded uv and FFmpeg, installers
+desktop/dist/
+vendor/
+release/

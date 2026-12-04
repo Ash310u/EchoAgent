@@ -16,11 +16,14 @@
     "podcast": "tsx src/podcast/cli.ts",
     "check": "tsc --noEmit -p tsconfig.check.json",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
-    "podcast:style": "tsx src/podcast/style-cli.ts"
+    "podcast:style": "tsx src/podcast/style-cli.ts",
+    "build:server": "node desktop/build-server.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
   },
