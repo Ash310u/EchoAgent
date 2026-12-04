@@ -18,7 +18,8 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "podcast:style": "tsx src/podcast/style-cli.ts",
     "build:server": "node desktop/build-server.mjs",
-    "vendor": "node desktop/vendor.mjs"
+    "vendor": "node desktop/vendor.mjs",
+    "dist": "npm run build:server && electron-builder --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
@@ -28,5 +29,10 @@
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
   },
-  "main": "desktop/main.cjs"
+  "main": "desktop/main.cjs",
+  "homepage": "https://github.com/Ash310u/EchoAgent",
+  "author": {
+    "name": "Ash310u",
+    "url": "https://github.com/Ash310u"
+  }
 }
