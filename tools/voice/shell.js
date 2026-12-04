@@ -25,7 +25,7 @@
     const side = document.getElementById("sidebar");
     if (!side) return;
     side.innerHTML = `
-      <div class="brand"><span class="brand-mark">${icon("mark", 15)}</span>Voice Studio</div>
+      <div class="brand"><span class="brand-mark">${icon("mark", 15)}</span>EchoAgent</div>
       <div class="nav-label">Workspace</div>
       ${NAV.map(item => `<a class="nav" data-nav="${item.id}" href="${item.href}">${icon(item.icon)}<span>${item.label}</span><span class="count" data-count="${item.id}"></span></a>`).join("")}
       <div class="side-foot">
