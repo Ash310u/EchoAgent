@@ -132,7 +132,7 @@ button.small { height: 26px; padding: 0 9px; font-size: 12.5px; }
 button.large { height: 38px; padding: 0 16px; font-size: 14px; }
 button.icon { width: 32px; padding: 0; }
 
-select, input[type=text], input[type=number], textarea {
+select, input[type=text], input[type=password], input[type=number], textarea {
   background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r);
   height: 32px; padding: 0 10px; font-size: 13.5px;
 }
@@ -174,8 +174,8 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px
 .notice code { font-family: var(--mono); font-size: 12px; }
 .notice a { color: inherit; text-decoration: underline; }
 .key-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.key-form span { flex: 1 1 320px; }
-.key-form input { width: 260px; }
+.key-form span { flex: 1 0 100%; }
+.key-form input { flex: 1; min-width: 200px; }
 .message { min-height: 20px; margin-top: 8px; font-size: 13px; color: var(--warn); }
 .message.ok { color: var(--ok); } .message.bad { color: var(--bad); }
 
