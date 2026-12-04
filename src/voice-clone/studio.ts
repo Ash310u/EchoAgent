@@ -164,7 +164,9 @@ function checkEngine(): void {
   } catch {
     engineStatus = {
       ready: false,
-      detail: "The voice engine is not installed. Run install/voice.sh (Linux/macOS) or install\\voice.bat (Windows) once.",
+      detail: process.env.VOICE_STUDIO_DESKTOP === "1"
+        ? "The voice engine is not set up yet. Choose Help → Set Up Voice Engine in the menu."
+        : "The voice engine is not installed. Run install/voice.sh (Linux/macOS) or install\\voice.bat (Windows) once.",
       gpu: null,
       checking: false,
     };
