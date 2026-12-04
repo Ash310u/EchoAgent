@@ -1,0 +1,102 @@
+# Build the EchoAgent desktop installers and publish them as a GitHub release.
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# or run it by hand from the Actions tab with a tag name. The installers keep
+# the same names in every release, so these links always give the newest one:
+#   https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-linux-x86_64.AppImage
+#   https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-linux-amd64.deb
+#   https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-mac-arm64.dmg
+#   https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-windows-x64-setup.exe
+name: Release desktop app
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create or update, for example v1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            arch: x64
+            flag: --linux
+          - os: macos-latest
+            platform: darwin
+            arch: arm64
+            flag: --mac
+          - os: windows-latest
+            platform: win32
+            arch: x64
+            flag: --win
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Download uv and FFmpeg
+        run: node desktop/vendor.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      - name: Build installers
+        run: npm run dist -- ${{ matrix.flag }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: echoagent-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            release/EchoAgent-*.AppImage
+            release/EchoAgent-*.deb
+            release/EchoAgent-*.dmg
+            release/EchoAgent-*.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          ls -la dist
+          cat > notes.md <<'NOTES'
+          Download the installer for your computer, open it, and EchoAgent appears in your apps.
+          On first launch it sets up its voice engine (about 10 GB, one time).
+
+          | Computer | File |
+          | --- | --- |
+          | Windows 10/11 (64-bit) | `EchoAgent-windows-x64-setup.exe` |
+          | Mac with Apple Silicon (M1 or newer) | `EchoAgent-mac-arm64.dmg` |
+          | Linux (Ubuntu, Debian and others) | `EchoAgent-linux-x86_64.AppImage` or `EchoAgent-linux-amd64.deb` |
+
+          The app is not signed yet, so the first launch needs one extra click:
+
+          - **Windows:** "Windows protected your PC" → **More info** → **Run anyway**.
+          - **macOS:** open the app once, then System Settings → Privacy & Security → **Open Anyway**.
+          - **AppImage:** make it executable (right-click → Properties → Allow executing, or `chmod +x`).
+          NOTES
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "EchoAgent $TAG" --notes-file notes.md
+          fi
