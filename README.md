@@ -30,9 +30,36 @@ read ~3 minutes ─► build (≈1 min on a GPU) ─► type any text ─► hea
 
 ## Install the desktop app
 
-One command downloads Voice Studio into `~/.voice-studio`, installs its
-packages and the voice engine (several GB, one time), and adds **Voice Studio**
-to your app menu:
+Download the installer for your computer from the
+[latest release](https://github.com/Ash310u/EchoAgent/releases/latest):
+
+| Computer | Installer |
+| --- | --- |
+| Windows 10/11, 64-bit | [EchoAgent-windows-x64-setup.exe](https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-windows-x64-setup.exe) |
+| Mac with Apple Silicon (M1 or newer) | [EchoAgent-mac-arm64.dmg](https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-mac-arm64.dmg) |
+| Linux, x86-64 | [EchoAgent-linux-x86_64.AppImage](https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-linux-x86_64.AppImage) or [EchoAgent-linux-amd64.deb](https://github.com/Ash310u/EchoAgent/releases/latest/download/EchoAgent-linux-amd64.deb) |
+
+Open **EchoAgent** like any other app. On first launch it shows which GPU it
+will use and sets up its voice engine (Python, PyTorch and the models, about
+10 GB, one time). Nothing else needs installing: the app ships with uv and
+FFmpeg. Your voices, podcasts and the engine live in one data folder
+(**File → Open Data Folder**):
+
+| System | Data folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\EchoAgent` |
+| macOS | `~/Library/Application Support/EchoAgent` |
+| Linux | `~/.local/share/EchoAgent` |
+
+The installers are not signed yet. Windows shows "Windows protected your PC"
+(choose **More info → Run anyway**); macOS asks once (System Settings →
+Privacy & Security → **Open Anyway**). Intel Macs are not supported, because
+PyTorch no longer ships builds for them.
+
+### Install from the command line instead
+
+This clones the project into `~/.voice-studio` and needs Git, Node.js 22.5+
+and FFmpeg installed first:
 
 ```bash
 # Linux and macOS
@@ -44,10 +71,15 @@ curl -fsSL https://raw.githubusercontent.com/Ash310u/EchoAgent/main/install/app.
 irm https://raw.githubusercontent.com/Ash310u/EchoAgent/main/install/app.ps1 | iex
 ```
 
-Then open **Voice Studio** from the app menu (Start menu on Windows,
-`~/Applications` on macOS), or run `voice-studio`. Run the same command again
-to update. Git, Node.js 22.5+ and FFmpeg must be installed first; the installer
-says how if one is missing, and brings Python itself through uv.
+### Build the installers
+
+```bash
+npm run vendor     # download uv and FFmpeg for this platform into vendor/
+npm run dist       # installers in release/
+```
+
+Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which
+builds all of them on Linux, macOS and Windows and publishes the release.
 
 ## Quick start from a clone
 
