@@ -24,6 +24,7 @@ import {
 } from "./profile.js";
 import { defaultReadingScriptPath, lineIdFromFilename, loadReadingScript, summarizeScript, WORDS_PER_MINUTE } from "./reading-script.js";
 import { MAX_SPEAK_CHARS, speakText } from "./speak.js";
+import { appDir } from "../app-dir.js";
 
 /**
  * Voice Studio: the whole voice-cloning flow in one local web page.
@@ -38,7 +39,7 @@ import { MAX_SPEAK_CHARS, speakText } from "./speak.js";
  * serves files from inside a profile folder.
  */
 
-const PAGE_DIR = path.join(process.cwd(), "tools", "voice");
+const PAGE_DIR = path.join(appDir(), "tools", "voice");
 const PAGE = path.join(PAGE_DIR, "studio.html");
 const PODCAST_PAGE = path.join(PAGE_DIR, "podcast.html");
 /** Static files every page shares, by URL name: a fixed list, never a path from the request. */

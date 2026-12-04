@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { resolveVoicePython } from "../python.js";
 import { cleanDocumentText, MAX_SOURCE_CHARS } from "./text.js";
+import { appDir } from "../app-dir.js";
 
 /** Loads what the episode is about: a local file or a web address. */
 
@@ -55,7 +56,7 @@ type Extracted = { kind: string; title: string; text: string };
 
 function extract(file: string, root: string): Promise<Extracted> {
   const python = resolveVoicePython(root);
-  const script = path.join(root, "tools", "python", "extract_document.py");
+  const script = path.join(appDir(root), "tools", "python", "extract_document.py");
   return new Promise((resolve, reject) => {
     execFile(
       python.command,

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { appDir } from "../app-dir.js";
 
 /**
  * The reading script a speaker reads aloud to build a voice profile
@@ -23,7 +24,7 @@ export const CONSENT_LINE_ID = "L000";
 export const WORDS_PER_MINUTE = 140;
 
 export function defaultReadingScriptPath(root = process.cwd()): string {
-  return path.join(root, "docs", "voice", "reading-script.md");
+  return path.join(appDir(root), "docs", "voice", "reading-script.md");
 }
 
 const LINE_PATTERN = /^(L\d{3})\s*\|\s*(.+?)\s*$/;
