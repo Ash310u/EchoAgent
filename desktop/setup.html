@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Set up EchoAgent</title>
+<style>
+:root { --bg:#0f1012; --panel:#16171a; --raised:#1e2024; --line:#2a2c31; --fg:#ececee; --dim:#8a8f98; --faint:#5d616a; --accent:#4c82f7; --accent-soft:#131b2c; --accent-line:#2b4374; --ok:#3fb68b; --bad:#e5484d; --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace; }
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font:14px/1.55 Inter,-apple-system,"Segoe UI",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+.box { width:min(720px,92vw); padding:32px 0; }
+.mark { width:40px; height:40px; border-radius:8px; background:var(--accent); display:grid; place-items:center; margin-bottom:18px; }
+h1 { font-size:24px; letter-spacing:-.02em; font-weight:600; margin:0 0 6px; }
+.lead { color:var(--dim); margin:0 0 24px; }
+.card { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:18px; margin-bottom:14px; }
+.hw { display:flex; gap:14px; align-items:center; }
+.chip { width:42px; height:42px; border-radius:6px; background:var(--accent-soft); border:1px solid var(--accent-line); display:grid; place-items:center; color:var(--accent); flex:none; }
+.k { color:var(--dim); font-size:13px; }
+.name { font-weight:600; }
+.verdict { margin-top:14px; padding:12px 14px; border-radius:6px; background:rgba(63,182,139,.08); border:1px solid rgba(63,182,139,.3); }
+.verdict.cpu { background:rgba(212,161,61,.08); border-color:rgba(212,161,61,.3); }
+.facts { display:grid; grid-template-columns:repeat(3,1fr); gap:0; border:1px solid var(--line); border-radius:8px; background:var(--panel); margin-bottom:14px; }
+.facts div { padding:14px 16px; border-right:1px solid var(--line); }
+.facts div:last-child { border:0; }
+.facts b { display:block; font-size:18px; font-weight:600; }
+.steps { list-style:none; margin:0; padding:0; }
+.steps li { display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); }
+.steps li:last-child { border:0; }
+.state { width:18px; height:18px; border-radius:50%; border:1.5px solid var(--faint); flex:none; display:grid; place-items:center; font-size:11px; }
+.running .state { border-color:var(--accent); border-right-color:transparent; animation:spin .8s linear infinite; }
+.done .state { border-color:var(--ok); background:var(--ok); color:#0b0c0e; }
+.failed .state { border-color:var(--bad); background:var(--bad); color:#fff; }
+.pending { color:var(--dim); }
+@keyframes spin { to { transform:rotate(360deg); } }
+pre { background:#0a0b0c; border:1px solid var(--line); border-radius:6px; padding:12px; font:12px/1.5 var(--mono); color:#b9bec8; height:160px; overflow:auto; white-space:pre-wrap; margin:14px 0 0; }
+.actions { display:flex; gap:10px; align-items:center; margin-top:20px; }
+button { font:inherit; color:var(--fg); height:38px; padding:0 16px; border-radius:6px; border:1px solid #34373e; background:var(--raised); cursor:pointer; font-weight:500; }
+button:hover:not(:disabled) { background:#24262b; }
+button:disabled { opacity:.45; cursor:default; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+button.ghost { background:transparent; border-color:transparent; color:var(--dim); }
+.where { margin-left:auto; color:var(--faint); font-size:12.5px; }
+.where a { color:var(--dim); cursor:pointer; text-decoration:underline; }
+.error { color:#f0a3a5; margin-top:12px; white-space:pre-wrap; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="mark"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0V4A2.5 2.5 0 0 0 8 1.5Z"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/></svg></div>
+  <h1>Set up the voice engine</h1>
+  <p class="lead">EchoAgent clones voices on this computer, so it needs its voice engine once. This is a one-time download; after that everything works offline except podcast script writing.</p>
+
+  <div class="card">
+    <div class="hw">
+      <div class="chip"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg></div>
+      <div><div class="k">This computer</div><div class="name" id="hw-name">…</div><div class="k" id="hw-detail"></div></div>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+
+  <div class="facts">
+    <div><b>about 10 GB</b><span class="k">of disk space</span></div>
+    <div><b>10 to 30 min</b><span class="k">depending on your connection</span></div>
+    <div><b>one time</b><span class="k">updates reuse it</span></div>
+  </div>
+
+  <div class="card">
+    <ul class="steps" id="steps"></ul>
+    <pre id="log" class="hidden"></pre>
+    <div class="error hidden" id="error"></div>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="start">Set up voice engine</button>
+    <button class="ghost" id="skip">Skip for now</button>
+    <span class="where">Saved in <a id="folder"></a></span>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const lines = [];
+
+setup.info().then(info => {
+  $("hw-name").textContent = info.hardware.name;
+  $("hw-detail").textContent = info.hardware.detail;
+  $("verdict").textContent = info.hardware.verdict;
+  $("verdict").classList.toggle("cpu", info.hardware.kind === "cpu");
+  $("folder").textContent = info.dataDir;
+  $("steps").innerHTML = info.steps.map(step => `<li class="pending" data-step="${step.id}"><span class="state"></span>${step.label}</li>`).join("");
+});
+
+setup.onProgress(({ step, status, line, error }) => {
+  if (status) {
+    const item = document.querySelector(`[data-step="${step}"]`);
+    if (item) {
+      item.className = status;
+      item.querySelector(".state").textContent = status === "done" ? "✓" : status === "failed" ? "!" : "";
+    }
+  }
+  if (line) {
+    lines.push(line);
+    if (lines.length > 400) lines.splice(0, lines.length - 400);
+    $("log").textContent = lines.join("\n");
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+  if (error) {
+    $("error").textContent = error;
+    $("error").classList.remove("hidden");
+    $("start").disabled = false;
+    $("start").textContent = "Try again";
+  }
+});
+
+$("start").addEventListener("click", () => {
+  $("start").disabled = true;
+  $("start").textContent = "Setting up…";
+  $("error").classList.add("hidden");
+  $("log").classList.remove("hidden");
+  setup.start();
+});
+$("skip").addEventListener("click", () => setup.skip());
+$("folder").addEventListener("click", () => setup.openFolder());
+</script>
+</body>
+</html>
