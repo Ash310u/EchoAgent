@@ -58,8 +58,17 @@ function childEnv() {
   return env;
 }
 
-// AppImages cannot carry Chromium's setuid sandbox helper.
-if (process.platform === "linux" && process.env.APPIMAGE) app.commandLine.appendSwitch("no-sandbox");
+// An AppImage cannot carry Chromium's setuid sandbox helper, so Chromium falls back to user
+// namespaces, which Ubuntu 23.10+ blocks for unconfined apps. There, start again with
+// --no-sandbox (the window only shows this app's own local pages).
+if (process.platform === "linux" && process.env.APPIMAGE && !process.argv.includes("--no-sandbox")) {
+  let restricted = process.env.ECHOAGENT_NO_SANDBOX === "1";
+  try { restricted ||= fs.readFileSync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "utf8").trim() === "1"; } catch { /* not Ubuntu */ }
+  if (restricted) {
+    spawn(process.env.APPIMAGE, [...process.argv.slice(1), "--no-sandbox"], { detached: true, stdio: "ignore" }).unref();
+    process.exit(0);
+  }
+}
 
 let server = null;
 let serverUrl = null;
