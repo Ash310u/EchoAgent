@@ -52,3 +52,23 @@ export function loadEnvFile(
 }
 
 loadEnvFile();
+
+/**
+ * Set `key=value` in `<cwd>/.env`, replacing an existing line for that key and
+ * keeping every other line as it is, then apply it to `process.env`.
+ */
+export function saveEnvValue(key: string, value: string, cwd: string = process.cwd()): void {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new Error(`Invalid setting name: ${key}`);
+  if (/[\r\n]/.test(value)) throw new Error("A setting must be on one line.");
+  const file = path.join(cwd, ".env");
+  const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/) : [];
+  const pattern = new RegExp(`^\\s*${key}\\s*=`);
+  const index = lines.findIndex(line => pattern.test(line));
+  if (index >= 0) lines[index] = `${key}=${value}`;
+  else {
+    if (lines.length && lines[lines.length - 1] === "") lines.pop();
+    lines.push(`${key}=${value}`, "");
+  }
+  fs.writeFileSync(file, lines.join("\n"), { mode: 0o600 });
+  process.env[key] = value;
+}

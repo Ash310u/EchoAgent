@@ -59,7 +59,11 @@
       </div>
     </div>
 
-    <div id="no-key" class="notice hidden">The script writer needs a Groq key. Copy <code>.env.example</code> to <code>.env</code>, set <code>GROQ_API_KEY</code>, and restart Voice Studio.</div>
+    <form id="no-key" class="notice key-form hidden">
+      <span>The script writer needs a free Groq key. Create one at <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">console.groq.com/keys</a> and paste it here. It is saved on this computer only.</span>
+      <input id="groq-key" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+      <button class="primary" type="submit">Save key</button>
+    </form>
 
     <div class="grid-2">
       <section class="card">
@@ -393,6 +397,18 @@ function showEpisodes(episodes, running) {
   }
 }
 document.addEventListener("click", () => document.querySelectorAll(".menu-list").forEach(menu => menu.classList.add("hidden")));
+
+$("no-key").addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = $("groq-key");
+  try {
+    await api("/api/podcast/groq-key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: input.value }) });
+    input.value = "";
+    await refresh();
+  } catch (error) {
+    alert(error.message);
+  }
+});
 
 async function refresh() {
   const state = await api("/api/podcasts");
