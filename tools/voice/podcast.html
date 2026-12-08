@@ -59,11 +59,25 @@
       </div>
     </div>
 
-    <form id="no-key" class="notice key-form hidden">
-      <span>The script writer needs a free Groq key. Create one at <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">console.groq.com/keys</a> and paste it here. It is saved on this computer only.</span>
-      <input id="groq-key" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
-      <button class="primary" type="submit">Save key</button>
-    </form>
+    <section id="groq" class="card groq-card">
+      <div class="row spread">
+        <div>
+          <div class="section-label">Script writer</div>
+          <div id="groq-state" class="groq-state"><span class="dot"></span><span id="groq-text">Checking…</span></div>
+        </div>
+        <div class="row" id="groq-actions">
+          <button type="button" id="groq-change" class="hidden">Change key</button>
+          <button type="button" id="groq-remove" class="hidden ghost">Remove</button>
+        </div>
+      </div>
+      <form id="groq-form" class="key-form hidden">
+        <span>The script writer uses Groq, which is free. Create a key at <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">console.groq.com/keys</a> and paste it here. It is saved on this computer only.</span>
+        <input id="groq-key" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false" aria-label="Groq API key">
+        <button class="primary" type="submit" id="groq-save">Save key</button>
+        <button type="button" id="groq-cancel" class="hidden">Cancel</button>
+      </form>
+      <div id="groq-error" class="message bad"></div>
+    </section>
 
     <div class="grid-2">
       <section class="card">
@@ -398,22 +412,60 @@ function showEpisodes(episodes, running) {
 }
 document.addEventListener("click", () => document.querySelectorAll(".menu-list").forEach(menu => menu.classList.add("hidden")));
 
-$("no-key").addEventListener("submit", async event => {
+let groqEditing = false;
+
+function showGroq(state) {
+  const saved = state.groqReady;
+  const editing = groqEditing || !saved;
+  $("groq-state").querySelector(".dot").className = "dot " + (saved ? "ok" : "warn");
+  $("groq-text").textContent = saved
+    ? (state.groqKey ? `Groq key ${state.groqKey} is saved on this computer` : "Groq key is set")
+    : "Add your Groq key to write episode scripts";
+  $("groq-form").classList.toggle("hidden", !editing);
+  $("groq-cancel").classList.toggle("hidden", !saved);
+  $("groq-change").classList.toggle("hidden", !saved || editing);
+  $("groq-remove").classList.toggle("hidden", !saved || editing);
+}
+
+function groqError(message) { $("groq-error").textContent = message || ""; }
+
+$("groq-form").addEventListener("submit", async event => {
   event.preventDefault();
   const input = $("groq-key");
+  const save = $("groq-save");
+  if (!input.value.trim()) return groqError("Paste your key first.");
+  groqError("");
+  save.disabled = true;
+  save.innerHTML = '<span class="spinner"></span>Checking key…';
   try {
     await api("/api/podcast/groq-key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: input.value }) });
     input.value = "";
+    groqEditing = false;
     await refresh();
   } catch (error) {
-    alert(error.message);
+    groqError(error.message);
+  } finally {
+    save.disabled = false;
+    save.textContent = "Save key";
+  }
+});
+$("groq-change").addEventListener("click", () => { groqEditing = true; groqError(""); refresh(); $("groq-key").focus(); });
+$("groq-cancel").addEventListener("click", () => { groqEditing = false; $("groq-key").value = ""; groqError(""); refresh(); });
+$("groq-remove").addEventListener("click", async () => {
+  if (!confirm("Remove the Groq key from this computer? You will need a key again to make episodes.")) return;
+  try {
+    await api("/api/podcast/groq-key", { method: "DELETE" });
+    groqError("");
+    await refresh();
+  } catch (error) {
+    groqError(error.message);
   }
 });
 
 async function refresh() {
   const state = await api("/api/podcasts");
   const running = state.job && state.job.status === "running";
-  $("no-key").classList.toggle("hidden", state.groqReady);
+  showGroq(state);
   Shell.status({ groq: state.groqReady });
   $("go").disabled = running || !state.groqReady;
   $("go").innerHTML = running ? '<span class="spinner"></span>Making an episode…' : "Generate episode";

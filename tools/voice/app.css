@@ -176,6 +176,12 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px
 .key-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .key-form span { flex: 1 0 100%; }
 .key-form input { flex: 1; min-width: 200px; }
+.groq-card { margin-bottom: 14px; }
+.groq-card .key-form { margin-top: 12px; }
+.groq-card .key-form span { color: var(--dim); font-size: 13px; }
+.groq-card .key-form a { color: var(--accent); }
+.groq-card .message { min-height: 0; }
+.groq-state { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .message { min-height: 20px; margin-top: 8px; font-size: 13px; color: var(--warn); }
 .message.ok { color: var(--ok); } .message.bad { color: var(--bad); }
 
