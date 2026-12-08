@@ -26,7 +26,8 @@ const HELP = `Podcast Studio: turn a paper into a conversation between your voic
                        (implies --format interview)
   --resume <folder>    continue a stopped episode; finished steps are kept
 
-Needs GROQ_API_KEY in .env (see .env.example).`;
+Needs a Groq key: save one on the Podcasts page in the app, or set GROQ_API_KEY
+in .env (see .env.example).`;
 
 function option(args: string[], name: string): string | undefined {
   const index = args.indexOf(`--${name}`);

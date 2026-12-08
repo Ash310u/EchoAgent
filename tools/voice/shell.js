@@ -57,7 +57,7 @@
     if (groq !== undefined) {
       document.getElementById("shell-groq-row")?.classList.remove("hidden");
       dot("shell-groq-dot", groq ? "ok" : "warn");
-      text("shell-groq", groq ? "Script writer ready" : "No GROQ_API_KEY");
+      text("shell-groq", groq ? "Script writer ready" : "Add a Groq key on Podcasts");
     }
     for (const [key, value] of Object.entries(counts || {})) {
       for (const el of document.querySelectorAll(`[data-count="${key}"]`)) el.textContent = value ? String(value) : "";

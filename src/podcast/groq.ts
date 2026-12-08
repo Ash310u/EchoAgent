@@ -88,7 +88,7 @@ export class GroqClient implements JsonModel {
 
   constructor(options: GroqOptions = {}) {
     const apiKey = options.apiKey ?? process.env.GROQ_API_KEY?.trim();
-    if (!apiKey) throw new Error("GROQ_API_KEY is not set. Copy .env.example to .env and add your key.");
+    if (!apiKey) throw new Error("No Groq key is set. Add one on the Podcasts page, or set GROQ_API_KEY in .env.");
     this.apiKey = apiKey;
     this.model = options.model ?? (process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL);
     this.log = options.log ?? (() => {});
@@ -160,7 +160,7 @@ export class GroqClient implements JsonModel {
       }
 
       const { message, code, failedGeneration } = parseError(text);
-      if (response.status === 401) throw new GroqError("Groq refused the API key. Check GROQ_API_KEY in .env; it may have expired.");
+      if (response.status === 401) throw new GroqError("Groq refused the API key; it may have expired. Add a new one on the Podcasts page, or update GROQ_API_KEY in .env.");
       if (response.status === 400 && code === "json_validate_failed") {
         // Groq's schema check is stricter than it needs to be and sometimes
         // rejects good JSON. The caller checks the shape itself, so use it.
