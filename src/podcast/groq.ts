@@ -7,6 +7,7 @@
  */
 
 const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_ATTEMPTS = 8;
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -56,6 +57,26 @@ export function retryDelayMs(retryAfter: string | null, attempt: number): number
   const seconds = Number(retryAfter);
   if (retryAfter && Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000) + 500;
   return Math.min(30_000, 2_000 * 2 ** attempt);
+}
+
+/** What Groq said about a key: usable, refused, or no answer (offline, Groq down). */
+export type GroqKeyCheck = "ok" | "refused" | "unreachable";
+
+/**
+ * Ask Groq whether a key works, by listing its models. This costs no tokens,
+ * so it is safe to run every time someone saves a key.
+ */
+export async function checkGroqKey(key: string, fetchImpl: typeof fetch = fetch): Promise<GroqKeyCheck> {
+  try {
+    const response = await fetchImpl(MODELS_ENDPOINT, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.ok) return "ok";
+    return response.status === 401 || response.status === 403 ? "refused" : "unreachable";
+  } catch {
+    return "unreachable";
+  }
 }
 
 export class GroqClient implements JsonModel {
