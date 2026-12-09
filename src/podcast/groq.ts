@@ -7,6 +7,7 @@
  */
 
 const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_ATTEMPTS = 8;
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -58,6 +59,26 @@ export function retryDelayMs(retryAfter: string | null, attempt: number): number
   return Math.min(30_000, 2_000 * 2 ** attempt);
 }
 
+/** What Groq said about a key: usable, refused, or no answer (offline, Groq down). */
+export type GroqKeyCheck = "ok" | "refused" | "unreachable";
+
+/**
+ * Ask Groq whether a key works, by listing its models. This costs no tokens,
+ * so it is safe to run every time someone saves a key.
+ */
+export async function checkGroqKey(key: string, fetchImpl: typeof fetch = fetch): Promise<GroqKeyCheck> {
+  try {
+    const response = await fetchImpl(MODELS_ENDPOINT, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.ok) return "ok";
+    return response.status === 401 || response.status === 403 ? "refused" : "unreachable";
+  } catch {
+    return "unreachable";
+  }
+}
+
 export class GroqClient implements JsonModel {
   private readonly apiKey: string;
   readonly model: string;
@@ -67,7 +88,7 @@ export class GroqClient implements JsonModel {
 
   constructor(options: GroqOptions = {}) {
     const apiKey = options.apiKey ?? process.env.GROQ_API_KEY?.trim();
-    if (!apiKey) throw new Error("GROQ_API_KEY is not set. Copy .env.example to .env and add your key.");
+    if (!apiKey) throw new Error("No Groq key is set. Add one on the Podcasts page, or set GROQ_API_KEY in .env.");
     this.apiKey = apiKey;
     this.model = options.model ?? (process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL);
     this.log = options.log ?? (() => {});
@@ -139,7 +160,7 @@ export class GroqClient implements JsonModel {
       }
 
       const { message, code, failedGeneration } = parseError(text);
-      if (response.status === 401) throw new GroqError("Groq refused the API key. Check GROQ_API_KEY in .env; it may have expired.");
+      if (response.status === 401) throw new GroqError("Groq refused the API key; it may have expired. Add a new one on the Podcasts page, or update GROQ_API_KEY in .env.");
       if (response.status === 400 && code === "json_validate_failed") {
         // Groq's schema check is stricter than it needs to be and sometimes
         // rejects good JSON. The caller checks the shape itself, so use it.

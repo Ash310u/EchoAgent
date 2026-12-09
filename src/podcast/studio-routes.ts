@@ -7,7 +7,8 @@ import { checkEngine, checkFormat, checkTone, createEpisode, formatTime, MAX_SPE
 import { isUrl, MAX_DOCUMENT_BYTES } from "./source.js";
 import { readJson } from "./store.js";
 import { AI_VOICE } from "./voices.js";
-import { saveEnvValue } from "../load-env.js";
+import { removeEnvValue, saveEnvValue } from "../load-env.js";
+import { checkGroqKey } from "./groq.js";
 
 /**
  * The Podcast page of Voice Studio: start an episode, follow it, play it.
@@ -159,6 +160,7 @@ export async function handlePodcastRoute(
       voices,
       limits: { minSpeakers: MIN_SPEAKERS, maxSpeakers: MAX_SPEAKERS, documentMb: MAX_DOCUMENT_BYTES / 1024 / 1024 },
       groqReady: Boolean(process.env.GROQ_API_KEY?.trim()),
+      groqKey: maskKey(process.env.GROQ_API_KEY),
       styles: listStyles(root),
       job: podcastJob,
       episodes: listEpisodes(root),
@@ -170,7 +172,16 @@ export async function handlePodcastRoute(
     const body = await helpers.readJson(req);
     const key = String(body.key ?? "").trim();
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(key)) throw new Error("That does not look like a Groq API key. Keys start with gsk_.");
+    const check = await checkGroqKey(key);
+    if (check === "refused") throw new Error("Groq did not accept that key. Copy it again from console.groq.com/keys, or create a new one.");
+    if (check === "unreachable") throw new Error("Could not reach Groq to check the key. Check your internet connection and try again.");
     saveEnvValue("GROQ_API_KEY", key, root);
+    send(res, 200, { ok: true });
+    return true;
+  }
+
+  if (method === "DELETE" && url.pathname === "/api/podcast/groq-key") {
+    removeEnvValue("GROQ_API_KEY", root);
     send(res, 200, { ok: true });
     return true;
   }
@@ -239,4 +250,11 @@ export async function handlePodcastRoute(
     return true;
   }
   return false;
+}
+
+/** Enough of a key to recognise it (gsk_…1a2b), never the whole key. */
+export function maskKey(key: string | undefined): string | null {
+  const value = key?.trim();
+  if (!value) return null;
+  return value.length <= 12 ? "…" + value.slice(-2) : `${value.slice(0, 4)}…${value.slice(-4)}`;
 }

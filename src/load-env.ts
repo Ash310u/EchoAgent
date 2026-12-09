@@ -72,3 +72,15 @@ export function saveEnvValue(key: string, value: string, cwd: string = process.c
   fs.writeFileSync(file, lines.join("\n"), { mode: 0o600 });
   process.env[key] = value;
 }
+
+/** Remove `key` from `<cwd>/.env` and from `process.env`, keeping every other line. */
+export function removeEnvValue(key: string, cwd: string = process.cwd()): void {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new Error(`Invalid setting name: ${key}`);
+  const file = path.join(cwd, ".env");
+  if (fs.existsSync(file)) {
+    const pattern = new RegExp(`^\\s*${key}\\s*=`);
+    const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(line => !pattern.test(line));
+    fs.writeFileSync(file, lines.join("\n"), { mode: 0o600 });
+  }
+  delete process.env[key];
+}
